@@ -1,0 +1,535 @@
+/* Inventory, renewal review and package changes share the same ledger layout. */
+#wls-admin :is(.wf-list,.wf-panel,.wa-payment) {
+    --wf-pad:16px;
+    min-width:0;
+    border:1px solid var(--wls-border);
+    border-radius:var(--wls-radius);
+    background:var(--wls-surface);
+}
+#wls-admin :is(.wf-list,.wf-panel,.wf-renewals) h3 {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+#wls-admin :is(.wf-list,.wf-panel,.wf-renewals) h3>.wa-icon {color:var(--wls-accent-text)}
+#wls-admin .wf-list>.wa-heading {padding:14px var(--wf-pad) 10px; margin:0}
+#wls-admin [data-result-label] {font-size:12px; font-weight:500; color:var(--wls-text-secondary)}
+#wls-admin .wf-inventory .wa-heading h3:has([data-result-label]:not([hidden])) {flex-wrap:wrap;gap:4px}
+#wls-admin .wf-count {
+    color:var(--wls-text-secondary);
+    font-size:13px;
+    font-weight:550;
+    min-width:1.8em;
+    text-align:center;
+    background:var(--wls-surface-3);
+    border-radius:6px;
+    padding:2px 6px;
+}
+#wls-admin .wf-list>.wa-tools {padding-inline:var(--wf-pad); width:100%}
+#wls-admin .wf-list .wa-inventory-filters {
+    display:grid;
+    grid-template-columns:minmax(218px,1.8fr) repeat(3,minmax(134px,1fr)) auto auto;
+    gap:10px;
+}
+#wls-admin .wf-list .wa-inventory-filters>select {min-width:0; width:100%}
+#wls-admin .wf-list .wa-inventory-filters>.wa-check {
+    min-height:40px;
+    padding-inline:10px;
+    border-radius:var(--wls-radius-sm);
+    background:var(--wls-surface-2);
+    color:var(--wls-text-secondary);
+    font-weight:500;
+}
+#wls-admin .wf-list .wa-inventory-filters>.wa-check:has(:checked) {background:var(--wls-amber-soft); color:var(--wls-amber)}
+#wls-admin .wf-list .wa-inventory-filters>.wf-hide-ended:has(:checked) {
+    background:var(--wls-accent-soft);
+    color:var(--wls-accent-text);
+}
+#wls-admin .wf-list .wa-inventory-filters>.wa-check {min-width:0; cursor:pointer}
+#wls-admin .wf-list .wa-inventory-filters>.wa-check input {flex:none}
+#wls-admin .wf-list .wf-search {
+    position:relative;
+    display:block;
+    flex:1 1 280px;
+    min-width:0;
+}
+#wls-admin .wf-list .wf-search>.wa-icon {position:absolute; inset:50% auto auto 12px; transform:translateY(-50%); color:var(--wls-text-muted); pointer-events:none}
+#wls-admin .wf-list .wf-search input[type=search] {width:100%; min-width:0; min-height:40px; padding-left:38px}
+#wls-admin .wf-list .wa-change-search select {flex:0 1 210px}
+#wls-admin .wf-list .wa-change-search :is(button,a) {min-height:40px; font-size:13px; white-space:normal}
+#wls-admin .wf-list :is(.wa-change-search a,[data-fleet-clear]) {display:inline-flex; align-items:center; gap:5px; font-size:13px}
+#wls-admin .wf-list [data-fleet-clear] {padding-block:1px}
+#wls-admin .wf-list :is(.wa-change-search a,[data-fleet-clear]) .wa-icon {width:15px; height:15px}
+#wls-admin .wa-panel p.wf-hint {display:flex; align-items:flex-start; gap:8px; max-width:none; font-size:13px; line-height:1.5}
+#wls-admin .wf-hint>.wa-icon {margin-top:2px; width:15px; height:15px}
+#wls-admin .wf-list>p.wf-hint {margin:9px var(--wf-pad) 12px}
+#wls-admin .wa-panel p.wf-empty {display:flex; align-items:center; gap:9px; justify-content:center; margin:0; max-width:none; padding:18px 14px; color:var(--wls-text-muted)}
+#wls-admin .wf-list .wa-scroll {margin:0; border:0; border-block-start:1px solid var(--wls-border); border-radius:0}
+#wls-admin .wf-list .wa-scroll:last-child {border-end-start-radius:var(--wls-radius); border-end-end-radius:var(--wls-radius)}
+#wls-admin .wf-list .wa-scroll .pricing-table {table-layout:fixed; font-size:14px}
+#wls-admin .wf-list .wa-scroll .pricing-table th {white-space:normal; letter-spacing:.025em; font-size:12px}
+#wls-admin .wf-list .wa-scroll .pricing-table td {line-height:1.4}
+#wls-admin .wf-list .wa-scroll td details[open] {width:100%}
+#wls-admin .wf-list td strong {font-weight:625}
+#wls-admin .wf-list .wa-scroll td small {line-height:1.35; margin-top:2px}
+#wls-admin :is(.wf-list,.wf-panel) .wa-scroll .wa-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    max-width:100%;
+    min-width:0;
+    padding:4px 7px;
+    overflow-wrap:anywhere;
+}
+#wls-admin .wf-list .wa-badge[data-tone=error] {color:var(--wls-rose); background:var(--wls-rose-soft)}
+#wls-admin :is(.wf-list,.wf-panel) .wa-scroll :is(.wa-badge,.wa-risk,small) .wa-icon {width:14px; height:14px}
+#wls-admin .wf-inventory .wa-fleet {margin:0; gap:0}
+#wls-admin .wf-inventory .wf-select {display:flex; align-items:center; gap:8px; cursor:pointer}
+#wls-admin .wf-select span {display:none}
+#wls-admin .wf-inventory tr:has(input[name="ids[]"]:checked) {background:var(--wls-accent-soft)}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-risk {display:flex; gap:4px; align-items:center}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-customer {max-width:100%}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions {display:flex; align-items:flex-start; flex-direction:column}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions :is(button,a) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:flex-start;
+    gap:6px;
+    text-align:left;
+    margin:0;
+    padding:3px 0;
+    max-width:100%;
+    width:fit-content;
+    font-size:13px;
+    line-height:1.35;
+    font-weight:550;
+    overflow-wrap:anywhere;
+}
+#wls-admin .wf-actions .wa-icon {width:15px; height:15px}
+#wls-admin .wf-actions button[data-fleet-unbind] {color:var(--wls-text-secondary)}
+#wls-admin .wf-actions button[data-fleet-cancel] {color:var(--wls-rose)}
+#wls-admin .wf-inventory .wf-sync {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px 18px;
+    width:100%;
+    min-width:0;
+    border-top:1px solid var(--wls-border);
+    padding:11px var(--wf-pad);
+}
+#wls-admin .wf-sync .wa-muted {flex:1 1 240px}
+#wls-admin .wf-sync [data-selected-count] {display:block; color:var(--wls-text); margin-bottom:2px}
+#wls-admin .wf-sync .wls-btn {justify-content:center}
+#wls-admin .wf-sync:has(button:enabled) [data-selected-count] {color:var(--wls-accent-text)}
+
+/* Compare the service IDs and their own status and due date side by side. */
+@container wa-table (width > 840px) {
+    #wls-admin .wf-list .pricing-table :is(td,th) {padding:9px 10px}
+    #wls-admin .wf-inventory .pricing-table th:first-child {width:42px; padding-left:16px}
+    #wls-admin .wf-inventory .pricing-table td:first-child {padding-left:16px}
+    #wls-admin .wf-inventory th:nth-child(2) {width:21%}
+    #wls-admin .wf-inventory th:is(:nth-child(3),:nth-child(4)) {width:13%}
+    #wls-admin .wf-inventory th:last-child {width:17%}
+    #wls-admin .wf-changes th:first-child {width:19%}
+    #wls-admin .wf-changes th:nth-child(2) {width:17%}
+    #wls-admin .wf-changes th:nth-child(3) {width:15%}
+    #wls-admin .wf-changes th:nth-child(4) {width:19%}
+    #wls-admin .wf-changes .pricing-table :is(td,th):first-child {padding-left:var(--wf-pad)}
+    #wls-admin .wf-changes .pricing-table :is(td,th):last-child {padding-right:var(--wf-pad)}
+    #wls-admin .wf-changes .pricing-table :is(td,th):nth-child(2) {padding-right:22px}
+    #wls-admin .wf-changes td.wf-target {position:relative}
+    #wls-admin .wf-target>.wa-icon {position:absolute; top:11px; left:-15px; color:var(--wls-text-muted)}
+}
+@container wa-table (max-width:840px) {
+    #wls-admin .wf-inventory .wa-scroll .wa-responsive thead {
+        position:static;
+        display:block;
+        clip-path:none;
+        width:100%;
+        height:auto;
+        overflow:visible;
+    }
+    #wls-admin .wf-inventory .wa-responsive thead th {display:none}
+    #wls-admin .wf-inventory .wa-responsive thead th:first-child {display:block; width:100%; padding:0; text-transform:none}
+    #wls-admin .wf-select span {display:block}
+    #wls-admin .wf-inventory .wa-responsive thead .wf-select {flex-direction:row-reverse; justify-content:space-between; padding:12px 16px}
+    #wls-admin .wf-list .wa-scroll .wa-responsive tbody tr {gap:12px 16px; padding:16px}
+    #wls-admin .wf-inventory .wa-responsive td.wf-product {grid-column:1/-1}
+    #wls-admin .wf-inventory .wa-responsive td.wf-product::before {display:none}
+    #wls-admin .wf-inventory .wf-product strong {font-size:16px}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions {flex-flow:row wrap; gap:3px 16px}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions :is(button,a) {min-height:36px}
+    #wls-admin .wf-inventory .wa-responsive td:last-child {border-top:1px solid var(--wls-border); padding-top:6px}
+    #wls-admin .wf-changes .wa-responsive td:nth-child(4) {grid-area:1/2}
+    #wls-admin .wf-changes .wf-target>.wa-icon {display:none}
+}
+
+/* Preview and confirmation stay in the same section as the initiating fields. */
+#wls-admin .wf-panel {margin-block:12px; padding:var(--wf-pad); overflow-wrap:anywhere}
+#wls-admin .wf-panel :is(h3,summary) {margin:0}
+#wls-admin .wf-panel>details>summary {color:var(--wls-text); padding:2px 0; font-size:15px}
+#wls-admin .wf-panel>details>summary .wa-icon {color:var(--wls-amber); margin-inline:5px 8px}
+#wls-admin .wf-panel p {max-width:100ch; color:var(--wls-text-secondary); margin:9px 0 0; font-size:14px}
+#wls-admin .wf-panel .wf-form, #wls-admin .wf-panel .wa-form.wa-bind:not(:has(.wa-scroll)) {
+    min-width:0;
+    margin:12px 0 0;
+    padding:12px 0 0;
+    background:none;
+    border:0;
+    border-top:1px solid var(--wls-border);
+    border-radius:0;
+}
+#wls-admin .wf-fields, #wls-admin .wf-facts {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));
+    gap:14px;
+}
+#wls-admin .wf-fields label, #wls-admin .wf-verify {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    min-width:0;
+    gap:6px;
+    font-size:13px;
+    color:var(--wls-text-secondary);
+    align-content:end;
+}
+#wls-admin .wf-panel :is(.wf-fields,.wa-bind,.wf-verify) :is(select,input:not([type=checkbox])) {width:100%; min-height:40px; min-width:0; max-width:100%}
+#wls-admin .wf-panel .wf-form p.wf-hint {margin-block:12px 16px; color:var(--wls-text-muted)}
+#wls-admin .wf-facts {
+    border-top:1px solid var(--wls-border);
+    padding-block:16px 4px;
+    margin:16px 0 0;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));
+    line-height:1.45;
+}
+#wls-admin .wf-facts dt {font-size:12px; color:var(--wls-text-muted)}
+#wls-admin .wf-facts dd {font-size:14px; font-weight:600; margin:3px 0 0; overflow-wrap:anywhere}
+#wls-admin .wf-facts dd[data-tone=warn], #wls-admin .wf-form [data-fleet-stop] {color:var(--wls-amber)}
+#wls-admin .wf-facts dd[data-tone=good] {color:var(--wls-emerald)}
+#wls-admin .wf-form .wls-btn {min-height:40px; white-space:normal; max-width:100%; justify-content:center}
+#wls-admin .wf-form [data-fleet-confirm] {margin-top:16px; border-top:1px solid var(--wls-border)}
+#wls-admin .wf-form [data-fleet-apply] {margin-top:4px}
+#wls-admin .wf-form .wf-verify + [data-fleet-apply] {margin-top:12px}
+#wls-admin .wf-panel .wf-form p[data-fleet-stop] {color:var(--ui-warm); margin-block:4px 10px}
+#wls-admin .wf-form output:not(:empty) {display:block; margin:12px 0 4px; line-height:1.5; overflow-wrap:anywhere}
+#wls-admin .wf-form [data-fleet-refresh] {display:inline-block; padding:6px 0}
+#wls-admin .wf-verify {max-width:100%; width:fit-content}
+#wls-admin .wf-panel details .wf-fields {max-width:540px; margin-bottom:14px}
+#wls-admin .wf-panel details [data-fleet-apply] {background:var(--wls-amber-soft); border:1px solid var(--wls-amber-border); color:var(--wls-amber); box-shadow:none}
+#wls-admin .wf-panel details [data-fleet-apply]:enabled:hover {filter:brightness(1.1)}
+
+/* Renewal decisions and package history. */
+#wls-admin .wf-renewals .wa-payment {margin-block:12px; overflow-wrap:anywhere}
+#wls-admin .wf-renewals .wa-payment>.wa-heading {margin:0; padding:12px var(--wf-pad); border-bottom:1px solid var(--wls-border)}
+#wls-admin .wf-renewals .wa-heading h4 {display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:15px; margin:0; min-width:0}
+#wls-admin .wf-renewals .wa-heading h4 .wa-icon {color:var(--wls-text-muted)}
+#wls-admin .wf-renewals :is(.wa-heading,.wf-decision)>a {display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:550}
+#wls-admin .wf-renewals .wa-bill-facts {margin:0; padding:12px var(--wf-pad); border:0; gap:12px}
+#wls-admin .wf-renewals .wa-bill-facts dd {font-size:15px; margin:2px 0 0}
+#wls-admin .wf-renewals .wa-bill-facts div:last-child dd {color:var(--wls-accent-text); font-weight:700}
+#wls-admin .wf-decision {padding:11px var(--wf-pad); border-top:1px solid var(--wls-border)}
+#wls-admin .wf-decision p.wf-hint {margin:0}
+#wls-admin .wf-decision .wf-ready {color:var(--wls-text-secondary)}
+#wls-admin .wf-ready .wa-icon {color:var(--wls-emerald)}
+#wls-admin .wf-decision>a {margin-top:12px}
+#wls-admin .wf-decision .wa-form {align-items:center; justify-content:space-between}
+#wls-admin .wf-page-states, #wls-admin .wf-page-states span {display:flex; align-items:center; gap:6px; font-size:13px; color:var(--wls-text-muted)}
+#wls-admin .wf-page-states {flex-wrap:wrap; gap:8px 18px}
+#wls-admin .wf-page-states strong {color:var(--wls-text)}
+#wls-admin .wf-page-states .wa-icon {width:15px; height:15px}
+#wls-admin .wf-page-states [data-state=completed] .wa-icon {color:var(--wls-emerald)}
+#wls-admin .wf-page-states [data-state=review] .wa-icon {color:var(--wls-amber)}
+#wls-admin .wf-page-states [data-state=failed] .wa-icon {color:var(--wls-rose)}
+#wls-admin .wf-changes .wa-changes td {vertical-align:top; font-size:13px}
+#wls-admin .wf-changes td strong {font-size:14px}
+#wls-admin .wf-changes td .wa-form:not(:has(.wa-scroll)) {margin:6px 0 0; gap:4px; align-items:flex-start}
+#wls-admin .wf-changes .wa-form .wls-btn {font-size:13px; min-height:36px; padding:7px 10px; justify-content:center}
+#wls-admin .wf-changes .wa-paging {padding:14px; align-items:center; border-top:1px solid var(--wls-border)}
+#wls-admin .wf-changes .wa-paging a {padding:7px; font-weight:550}
+
+@media (min-width:1220px) {
+    #wls-admin .wf-renewals .wa-bill-facts {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media (max-width:1410px) {
+    #wls-admin .wf-list .wa-inventory-filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:1050px) {
+    #wls-admin .wf-list .wa-inventory-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #wls-admin .wf-list .wa-inventory-filters>.wf-search {min-width:0}
+    #wls-admin .wf-list .wa-inventory-filters>.wa-check {width:100%}
+}
+@media (max-width:530px) {
+    #wls-admin .wf-list .wa-inventory-filters>:is(.wf-search,[data-filter-category],.wa-check) {grid-column:1/-1}
+}
+@media (max-width:650px) {
+    #wls-admin :is(.wf-list,.wf-panel,.wa-payment) {--wf-pad:14px}
+    #wls-admin .wf-list>.wa-heading {padding-block:14px 12px}
+    #wls-admin .wf-list .wa-inventory-filters {gap:8px}
+    #wls-admin .wf-list .wa-inventory-filters>select {padding-inline:5px; font-size:12px}
+    #wls-admin .wf-list .wa-inventory-filters>.wa-check {font-size:13px; width:100%}
+    #wls-admin .wf-list .wf-search input[type=search] {font-size:13px; padding-inline:33px 6px}
+    #wls-admin .wf-list .wf-search>.wa-icon {left:9px}
+    #wls-admin .wf-list .wa-change-search select {flex:1 1 130px}
+    #wls-admin .wf-list .wa-change-search button {flex:1 1 auto; justify-content:center}
+    #wls-admin .wf-list .wa-change-search .wf-search {flex:1 1 100%}
+    #wls-admin .wf-list .wa-scroll td .wa-form {width:100%}
+    #wls-admin .wf-form .wls-btn, #wls-admin .wf-sync .wls-btn {width:100%; min-height:44px}
+    #wls-admin .wf-facts {grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+    #wls-admin .wf-renewals .wa-heading h4 {display:grid; grid-template-columns:auto minmax(0,1fr); font-size:14px}
+    #wls-admin .wf-renewals .wa-bill-facts {grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 10px}
+    #wls-admin .wf-renewals .wa-bill-facts dd {font-size:14px}
+    #wls-admin .wf-decision .wa-form {gap:6px}
+    #wls-admin .wf-page-states {gap:6px 12px}
+    #wls-admin .wf-page-states>span:first-child {width:100%}
+}
+
+/* Keep tablet records dense even when the navigation reduces content width. */
+@container wa-table (min-width:610px) and (max-width:840px) {
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive tbody tr {
+        grid-template-columns:22px minmax(0,1.3fr) repeat(2,minmax(0,1fr)) minmax(0,1.15fr);
+        gap:10px 12px;
+        padding:12px 16px;
+    }
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:first-child:has(input) {grid-area:1/1; align-items:start}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:first-child::before {display:none}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive .wf-product {grid-area:1/2/3/3}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:last-child {grid-area:1/5/3/6; border:0; padding:0}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:nth-child(3) {grid-column:3}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:nth-child(5) {grid-column:3}
+    #wls-admin .wf-changes .wa-scroll .wa-responsive tbody tr {grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+    #wls-admin .wf-changes .wa-scroll .wa-responsive td:nth-child(4) {grid-area:1/4}
+}
+
+/* Paired paging controls share a filtered result range. */
+#wls-admin .wf-pages, #wls-admin .wf-pages>div, #wls-admin .wf-selection,
+#wls-admin .wf-selection :is(button,a) {display:flex; align-items:center}
+#wls-admin .wf-pages {
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:6px 12px;
+    min-width:0;
+    margin-inline-start:auto;
+    font-size:12px;
+    color:var(--wls-text-muted);
+    white-space:nowrap;
+}
+#wls-admin .wf-pages>div {gap:4px}
+#wls-admin .wf-pages :is(button,select) {
+    min-height:32px;
+    border-radius:7px;
+    border:1px solid var(--wls-border-strong);
+    background:var(--wls-surface);
+    color:var(--wls-text-secondary);
+    font-size:12px;
+    font-weight:550;
+    cursor:pointer;
+}
+#wls-admin .wf-pages select {padding:4px 6px}
+#wls-admin .wf-pages button {width:32px; display:inline-grid; place-items:center; padding:0}
+#wls-admin .wf-pages button:disabled {color:var(--wls-text-muted); opacity:.5; cursor:not-allowed}
+#wls-admin .wf-pages :is(button:enabled,select):hover {background:var(--wls-surface-2); color:var(--wls-accent-text)}
+#wls-admin .wf-pages [data-page-prev] .wa-icon {transform:rotate(180deg)}
+#wls-admin .wa-fleet>.wf-pages {border-top:1px solid var(--wls-border); width:100%; padding:8px var(--wf-pad)}
+#wls-admin [data-fleet-requests]>.wa-heading {margin:0 0 10px}
+#wls-admin .wf-inventory .wf-selection {
+    color:var(--wls-accent-text);
+    background:var(--wls-accent-soft);
+    gap:4px 16px;
+    flex-wrap:wrap;
+    padding:6px var(--wf-pad);
+    font-size:13px;
+}
+#wls-admin .wf-selection :is(button,a) {gap:5px; padding:4px 0; min-height:28px}
+#wls-admin .wf-selection button {margin-inline-start:auto}
+#wls-admin .wf-selection a .wa-icon {transform:rotate(90deg)}
+#wls-admin .wf-selection .wa-icon {width:14px; height:14px}
+#wls-admin [data-fleet-other] {color:var(--wls-amber); font-size:13px; font-weight:550}
+#wls-admin .wf-sync [data-selected-list] {margin:2px 0 4px}
+#wls-admin .wf-sync [data-selected-list] summary {padding:3px 0; margin:0; font-size:13px}
+#wls-admin .wf-sync [data-selected-list] span {display:block; line-height:1.6; overflow-wrap:anywhere; color:var(--wls-text)}
+#wls-admin #wf-sync-count {display:flex; align-items:baseline; flex-wrap:wrap; gap:0 10px}
+@media (max-width:650px) {
+    #wls-admin .wf-pages {width:100%; justify-content:space-between; gap:6px}
+    #wls-admin .wf-pages button {width:36px; min-height:36px}
+    #wls-admin .wf-pages select {min-height:36px; padding-inline:3px}
+    #wls-admin .wf-selection :is(button,a) {min-height:36px}
+    #wls-admin .wf-selection button {margin:0}
+}
+@container wa-table (max-width:609px) {
+    #wls-admin .wf-inventory .wa-scroll .wa-responsive tbody tr {padding:11px 14px; gap:8px 12px}
+    #wls-admin .wf-inventory .wa-scroll .wa-responsive td.wf-product:has(.wf-owner) {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,max-content); align-items:baseline; column-gap:6px}
+    #wls-admin .wf-inventory td.wf-product strong {font-size:15px}
+    #wls-admin .wf-inventory td.wf-product small:not(.wf-owner) {grid-column:1/-1}
+    #wls-admin .wf-inventory .wa-scroll .wa-responsive td:last-child:not(:has(button,a,details)) {display:none}
+}
+
+/* Verified VM details use the spare local-service column on WLS-only rows. */
+#wls-admin .wf-identity {display:flex; align-items:center; flex-wrap:wrap; gap:4px 7px; margin-top:4px}
+#wls-admin .wf-identity:empty {display:none}
+#wls-admin .wf-identity-label {font-size:13px; font-weight:550; line-height:1.4; color:var(--wls-text-secondary); overflow-wrap:anywhere}
+#wls-admin .wf-identity-location, #wls-admin .wf-identity-power, #wls-admin .wf-identity-ipv4, #wls-admin .wf-identity-ipv6 {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    min-width:0;
+    max-width:100%;
+    padding:3px 6px;
+    background:var(--wls-surface-3);
+    color:var(--wls-text-secondary);
+    font-size:12px;
+    font-weight:550;
+    line-height:1.4;
+    border-radius:5px;
+    overflow-wrap:anywhere;
+}
+#wls-admin .wf-identity-ipv4, #wls-admin .wf-identity-ipv6 {background:var(--wls-sky-soft); color:var(--ui-sky); user-select:all}
+#wls-admin .wf-identity-ipv4+.wf-identity-ipv6 {margin-top:4px}
+#wls-admin .wf-identity-power::before {content:""; width:6px; height:6px; flex:none; border-radius:50%; background:currentColor}
+#wls-admin .wf-identity-power[data-wls-power=running] {color:var(--ui-green); background:var(--wls-emerald-soft)}
+#wls-admin .wf-identity-power[data-wls-power=stopped] {color:var(--ui-warm); background:var(--wls-amber-soft)}
+#wls-admin .wf-inventory .wa-fleet td.wf-identity-network .wa-row-link {width:auto; font-size:12px}
+#wls-admin .wf-inventory .wf-identity-members small {padding-block:5px; border-top:1px solid var(--wls-border)}
+#wls-admin .wf-inventory [data-no-rows] {flex-wrap:wrap}
+#wls-admin .wf-inventory [data-no-rows]>span {font-size:13px}
+
+#wls-admin .wf-scan {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:3px 10px;
+    padding:6px var(--wf-pad) 0;
+    font-size:13px;
+    line-height:1.45;
+    color:var(--wls-text-secondary);
+}
+#wls-admin .wf-scan [data-wf-coverage] {font-variant-numeric:tabular-nums; white-space:nowrap}
+#wls-admin .wf-scan progress {width:68px; height:6px; accent-color:var(--ui-sky)}
+#wls-admin .wf-scan [data-wf-failed] {color:var(--ui-warm)}
+#wls-admin .wf-scan .wa-row-link {font-size:13px; min-height:28px; padding-block:3px}
+#wls-admin .wa-bind input[readonly] {background:var(--wls-surface-3); color:var(--wls-text-secondary); font-variant-numeric:tabular-nums}
+#wls-admin .wf-coverage-short {display:none}
+#wls-admin #wf-scan-help {flex-basis:100%; color:var(--wls-text-muted); line-height:1.45}
+
+/* Service type and filters stay available independently of VM capabilities. */
+#wls-admin .wf-inventory .wf-product-title {display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; min-width:0}
+#wls-admin .wf-inventory .wf-product-title strong {min-width:0; overflow-wrap:anywhere}
+#wls-admin .wf-inventory .wf-category {
+    color:var(--wls-text-secondary); display:inline-block; font-size:12px; font-weight:550; line-height:1.35;
+    padding:2px 6px; background:var(--ui-sub); border:var(--ui-line); border-radius:5px;
+    overflow-wrap:anywhere; max-width:100%;
+}
+#wls-admin .wf-inventory .wf-hide-ended small {display:block; font-size:12px; line-height:1.2; font-weight:450}
+#wls-admin .wf-inventory .wf-not-applicable {font-size:12px}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions :is(button,a) {padding-block:5px}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll td small {font-size:12.5px}
+#wls-admin .wf-inventory .wa-heading .wf-more {display:none}
+@media (max-width:650px) {
+    #wls-admin[data-wls-tab=services] .wa-cards {
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px;
+        border:var(--ui-line); background:var(--wls-border); border-radius:10px; overflow:hidden; margin-bottom:10px;
+    }
+    #wls-admin[data-wls-tab=services] .wa-cards>div {
+        display:flex; align-items:center; justify-content:space-between; padding:6px 9px;
+        min-width:0; gap:6px; border:0; border-radius:0; min-height:34px;
+        background:var(--wls-surface); box-shadow:none;
+    }
+    #wls-admin[data-wls-tab=services] .wa-cards dt {font-size:13px; line-height:1.26; white-space:normal; margin:0}
+    #wls-admin[data-wls-tab=services] .wa-cards dd {font-size:14px; line-height:1.25; margin:0; padding:0}
+    #wls-admin[data-wls-tab=services] #wf-summary {margin:0 var(--wf-pad) 8px}
+    #wls-admin .wf-list.wf-inventory>.wa-heading {padding-block:2px 4px; align-items:center; gap:2px 8px}
+    #wls-admin .wf-inventory .wa-heading .wa-row-link {display:inline-flex; align-items:center; gap:4px; min-height:40px; font-size:13px}
+    #wls-admin .wf-inventory .wf-summary-toggle {margin-inline-start:auto}
+    #wls-admin .wf-inventory .wf-summary-toggle .wa-icon {transform:rotate(90deg); width:14px}
+    #wls-admin .wf-inventory .wf-summary-toggle[aria-expanded=true] .wa-icon {transform:rotate(-90deg)}
+    #wls-admin .wf-inventory .wa-heading [data-fleet-clear] {width:40px; justify-content:center}
+    #wls-admin .wf-inventory .wa-heading [data-fleet-clear]>span {display:none}
+    #wls-admin .wf-inventory .wa-heading h3>.wa-icon {display:none}
+    #wls-admin .wf-inventory .wa-heading:has([data-fleet-clear][hidden]) h3::before {content:attr(data-short); font-size:14px}
+    #wls-admin .wf-inventory .wf-inventory-title {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
+    #wls-admin .wf-inventory .wf-pages, #wls-admin .wf-inventory .wf-pages :is(button,select) {font-size:13px}
+    #wls-admin .wf-inventory .wf-pages button {width:40px}
+    #wls-admin .wf-inventory .wf-pages :is(button,select), #wls-admin .wf-inventory .wf-selection :is(button,a) {min-height:40px}
+    #wls-admin .wf-inventory .wa-inventory-filters {gap:6px}
+    #wls-admin .wf-inventory .wa-inventory-filters>select {min-height:40px; font-size:13px}
+    #wls-admin .wf-inventory.wf-filter-ready:not(.wf-filter-open) .wa-inventory-filters {grid-template-columns:minmax(0,1fr) minmax(142px,1fr)}
+    #wls-admin .wf-inventory .wa-inventory-filters .wf-search {grid-column:1/-1}
+    #wls-admin .wf-inventory .wa-heading .wf-more[aria-expanded=true] {text-decoration:underline; text-underline-offset:4px}
+    #wls-admin .wf-inventory.wf-filter-ready:not(.wf-filter-open) :is([data-filter-state],[data-filter-delivery],.wa-check:not(.wf-hide-ended),#wa-risk-help) {display:none}
+    #wls-admin .wf-inventory.wf-filter-ready:not(.wf-filter-open) :is([data-filter-category],.wf-hide-ended) {grid-column:auto}
+    #wls-admin .wf-inventory.wf-filter-ready:not(.wf-filter-open) .wf-hide-ended {gap:5px; padding:2px 6px; line-height:1.23}
+    #wls-admin .wf-inventory.wf-filter-ready:not(.wf-filter-open) .wf-hide-ended small {display:none}
+    #wls-admin .wf-inventory .wf-hide-ended>span {display:flex; gap:4px 8px; justify-content:space-between; align-items:center; flex-wrap:wrap; flex:1}
+    #wls-admin .wf-inventory .wf-scan {padding-block:2px; margin:0; gap:0 7px; font-size:13px; min-height:32px}
+    #wls-admin .wf-inventory .wf-scan .wf-coverage-long {display:none}
+    #wls-admin .wf-inventory .wf-scan .wf-coverage-short {display:inline}
+    #wls-admin .wf-inventory .wf-scan .wa-row-link {min-height:40px; margin-inline-start:auto; color:var(--wls-accent-text); font-weight:600}
+    #wls-admin .wf-inventory .wf-scan progress {width:36px}
+    #wls-admin .wf-inventory .wf-scan [role=status]:has(:not(:empty)) {order:2; flex-basis:100%; padding-bottom:4px}
+    #wls-admin .wf-inventory #wf-scan-help {padding-bottom:6px}
+    #wls-admin .wf-inventory .wf-scan:has([data-wf-scan][hidden]) :is(progress,[role=status]) {display:none}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive thead .wf-select {
+        display:flex; gap:10px; justify-content:space-between; align-items:center; flex-direction:row-reverse;
+        width:100%; min-height:40px; padding:7px 14px; font-size:13px;
+    }
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive thead .wf-select span {display:inline}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td:last-child .wf-actions :is(button,a),
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td summary,
+    #wls-admin .wf-inventory .wa-fleet td.wf-identity-network .wa-row-link {min-height:40px; font-size:13px}
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td::before,
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive td :is(.wa-badge,small,.wa-risk,.wf-not-applicable,.wf-category,.wf-identity span,[data-wf-network] span),
+    #wls-admin .wf-inventory .wf-hide-ended small {font-size:13px}
+}
+@media (max-width:370px) {
+    #wls-admin .wf-inventory .wf-scan progress {display:none}
+    #wls-admin .wf-inventory .wa-heading .wf-more>.wa-icon {display:none}
+}
+@container wa-table (max-width:609px) {
+    /* The order and the checkbox share a row. Keep the rest of the product selectable. */
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive tbody tr:has(input) .wf-product {
+        grid-area:1/1/2/-1; width:calc(100% - 44px); justify-self:start; display:block;
+    }
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive tbody td:first-child:has(input) {
+        grid-area:1/1/2/-1; align-self:start; justify-self:end; width:40px; height:40px; margin-top:-8px;
+        justify-content:center; position:relative; z-index:1;
+    }
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wa-responsive tbody td:first-child:has(input)::before {display:none}
+    #wls-admin .wf-inventory .wa-fleet tbody td:first-child input {pointer-events:auto; position:relative; z-index:1}
+    @media (forced-colors:none) {
+        #wls-admin .wf-inventory .wa-fleet tbody td:first-child input[type=checkbox] {
+            appearance:none; width:40px; height:40px; margin:0;
+            display:grid; place-items:center end; border:0; background:transparent; padding:0;
+        }
+        #wls-admin .wf-inventory .wa-fleet tbody td:first-child input::before {
+            content:""; width:16px; height:16px; border:1px solid var(--wls-text-muted); border-radius:4px;
+        }
+        #wls-admin .wf-inventory .wa-fleet tbody td:first-child input:checked::before {background:var(--wls-accent); border-color:var(--wls-accent)}
+        #wls-admin .wf-inventory .wa-fleet tbody td:first-child input:checked::after {
+            content:""; position:absolute; inset-inline-end:5px; width:6px; height:10px;
+            border:solid white; border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg);
+        }
+    }
+}
+
+/* Open WISECP read-only views without adding text rows to the ledger. */
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions .wf-quick-views {
+    display:flex; flex-wrap:wrap; gap:3px; align-items:center; max-width:100%;
+}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions .wf-quick-views a {
+    width:30px; height:30px; padding:0; justify-content:center; border-radius:7px;
+    color:var(--wls-text-secondary); background:var(--ui-sub);
+}
+#wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions .wf-quick-views a:is(:focus-visible,:hover) {
+    color:var(--wls-accent-text); background:var(--wls-accent-soft);
+}
+@container wa-table (max-width:609px) {
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions .wf-quick-views {
+        order:1; width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+    }
+    #wls-admin .wf-inventory .wa-fleet .wa-scroll .wf-actions .wf-quick-views a {
+        width:100%; height:100%; min-height:44px; flex-direction:column; text-align:center; gap:4px; padding:7px 2px;
+    }
+    #wls-admin .wf-quick-views a::after {content:attr(title)}
+}

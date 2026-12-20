@@ -1,0 +1,118 @@
+/* The guide is a native disclosure so it also works before the panel boots. */
+#wls-admin .wls-main .wc-guide {
+    margin:0 0 14px; background:var(--wls-accent-soft); color:var(--wls-text);
+    border:1px solid var(--wls-accent-border); border-radius:11px; padding:0; font-size:13px;
+}
+#wls-admin .wc-guide>summary {
+    list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px;
+    padding:10px 14px; color:inherit; min-height:42px; line-height:1.45; font-weight:400;
+}
+#wls-admin .wls-main .wc-guide>summary:hover {text-decoration:none}
+#wls-admin .wls-main .wc-guide>summary:hover em {text-decoration:underline; text-underline-offset:3px}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts dd.wa-error {color:var(--wls-rose)}
+#wls-admin .wc-guide>summary::-webkit-details-marker {display:none}
+#wls-admin .wc-guide>summary::after {content:none}
+#wls-admin .wc-guide>summary>svg {color:var(--wls-accent-text); flex:none; width:17px; height:17px}
+#wls-admin .wc-guide>summary>strong {font-size:13px; font-weight:620; line-height:1.4; flex:none; max-width:46%; color:inherit}
+#wls-admin .wc-guide>summary>span {color:var(--wls-text-secondary); font-size:12.5px; min-width:0}
+#wls-admin .wc-guide>summary>em {color:var(--wls-accent-text); font-weight:580; font-size:12.5px; font-style:normal; margin-left:auto; display:flex; align-items:center; gap:6px; white-space:nowrap}
+#wls-admin .wc-guide summary em svg {width:15px; height:15px; transform:rotate(90deg)}
+#wls-admin .wc-guide[open] summary em svg {transform:rotate(-90deg)}
+#wls-admin .wc-guide>ol {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px;
+    padding:14px; border-top:1px solid var(--wls-accent-border); margin:0; list-style:none;
+    counter-reset:guide; background:var(--wls-surface); border-radius:0 0 10px 10px
+}
+#wls-admin .wc-guide>ol>li {display:flex; align-items:flex-start; gap:9px; line-height:1.56; padding:0; margin:0; font-size:13px; color:var(--wls-text-secondary)}
+#wls-admin .wc-guide>ol>li::before {counter-increment:guide; content:counter(guide); flex:none; width:21px; text-align:center; border-radius:6px; font-size:12px; font-weight:640; line-height:21px; color:var(--wls-accent-text); background:var(--wls-accent-soft)}
+#wls-admin .wc-guide[open] summary em {font-size:0}
+#wls-admin .wc-guide[open] summary em::before {content:'Hide steps'; font-size:12.5px}
+#wls-admin:lang(tr) .wc-guide[open] summary em::before {content:'Adımları gizle'}
+#wls-admin .wc-shortcut {display:inline-flex; gap:6px; align-items:center; font-size:13px; font-weight:570; line-height:1.4; padding:4px 0; color:var(--wls-accent-text)}
+#wls-admin .wc-shortcut svg {height:15px; width:15px; flex:none}
+#wls-admin .wc-shortcut:hover {text-decoration:underline; text-underline-offset:3px}
+#wls-admin :is(#pricing-policy,#ws-inbox) {scroll-margin-top:calc(var(--wls-topbar-h) + 14px)}
+@media(max-width:1160px) {
+    #wls-admin .wc-guide>summary>span {display:none}
+    #wls-admin .wc-guide>summary>strong {flex:0 1 auto; max-width:none}
+    #wls-admin .wc-guide>ol {grid-template-columns:1fr; gap:10px}
+}
+@media(max-width:600px) {
+    #wls-admin[data-wls-tab=services] .wls-main {padding-top:calc(var(--wls-topbar-h) + 8px)}
+    #wls-admin[data-wls-tab=services] .wls-page-header {margin-bottom:6px}
+    #wls-admin[data-wls-tab=services] .wls-main .wc-guide {margin-bottom:6px}
+}
+@media(max-width:650px) {
+    #wls-admin .wls-main .wc-guide {margin-bottom:8px; border-radius:9px}
+    #wls-admin .wc-guide>summary {gap:7px; padding:7px 9px; min-height:36px}
+    #wls-admin .wc-guide>summary>strong {font-size:12.5px}
+    #wls-admin .wc-guide>summary>em {font-size:0; gap:0}
+    #wls-admin .wc-guide[open] summary em::before {content:none}
+    #wls-admin .wc-guide>ol {padding:10px}
+}
+
+/* Report views and context-sensitive settings. */
+#wls-admin .wd-report .wc-breakdown {display:inline-flex; max-width:100%; padding:3px; border-radius:10px; background:var(--ui-sub); border:var(--ui-line); gap:3px; margin:0 0 12px}
+#wls-admin .wc-breakdown button {display:flex; align-items:center; justify-content:center; gap:7px; padding:6px 12px; border:1px solid transparent; border-radius:7px; background:transparent; cursor:pointer; font-weight:560; font-size:13px; color:var(--wls-text-secondary)}
+#wls-admin .wc-breakdown button:hover {background:var(--ui-hit)}
+#wls-admin .wc-breakdown button[aria-pressed=true] {background:var(--wls-surface); border:var(--ui-line); color:var(--wls-accent-text); box-shadow:0 1px 2px #07071909}
+#wls-admin .wc-breakdown button span {font-size:11.5px; line-height:1.65; min-width:18px; padding:0 4px; border-radius:5px; background:var(--wls-surface-3)}
+#wls-admin .wc-breakdown button[aria-pressed=true] span {background:var(--wls-accent-soft)}
+#wls-admin .wc-profit [data-region] {display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-weight:530; font-size:12.5px; color:var(--wls-text-secondary)}
+#wls-admin .wc-profit [data-region-source] {display:block; color:var(--wls-text-muted); font-size:11.5px; margin-top:2px; line-height:1.45}
+#wls-admin .wc-profit [data-region] svg {height:11px; width:16px; border-radius:2px; box-shadow:0 0 0 1px var(--wls-border)}
+#wls-admin .wc-profit .wc-identity {display:inline-flex; flex-wrap:wrap; column-gap:7px; font-weight:540; overflow-wrap:anywhere}
+#wls-admin .wc-profit .wc-gain {color:var(--ui-green); font-weight:590}
+#wls-admin .wd-report .wc-profit .pricing-table .wc-num {text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+#wls-admin .wd-report .wc-profit .pricing-table th {text-transform:none; letter-spacing:0; font-weight:560; font-size:12px}
+#wls-admin .wd-report .wc-profit .pricing-table :is(td,th) {padding:10px 12px}
+#wls-admin .wd-report .wc-profit .pricing-table td {font-size:13px}
+#wls-admin .wd-report .wc-legend {display:flex; gap:7px; line-height:1.5; margin:11px 0 0; color:var(--wls-text-muted); font-size:12.5px; max-width:none}
+#wls-admin .wc-legend svg {margin-top:2px; width:15px; height:15px; flex:none}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts {margin-top:12px; row-gap:10px}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts dt {font-size:12.5px}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts dd {margin-top:3px}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts div:nth-child(n+4) {display:flex; align-items:baseline; gap:7px; flex-wrap:wrap}
+#wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts div:nth-child(n+4) dd {font-size:14px; margin:0}
+#wls-admin .wc-managed {display:flex; align-items:flex-end; gap:14px; margin:0; flex:1 1 410px; min-width:0; max-width:100%}
+#wls-admin .wc-managed label {min-width:0}
+#wls-admin .wc-managed .wc-shortcut {white-space:nowrap; min-height:38px; font-size:12.5px}
+#wls-admin .wc-managed .wc-shortcut[hidden],#wls-admin .wd-report [hidden] {display:none!important}
+#wls-admin .wc-policies {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:0 0 14px}
+#wls-admin .wc-policies>section,#wls-admin[data-wls-tab=renewals] .wls-main .wa-panel.wc-queue {
+    background:var(--wls-surface); border:var(--ui-line); border-radius:13px; padding:16px 18px; min-width:0
+}
+#wls-admin .wc-policies>section {display:flex; flex-direction:column; gap:9px}
+#wls-admin .wc-policies .wa-heading {display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; justify-content:space-between}
+#wls-admin .wc-policies .wa-heading strong {background:var(--wls-accent-soft); color:var(--wls-accent-text); border-radius:6px; font-weight:600; font-size:12px; padding:3px 8px}
+#wls-admin .wls-main :is(.wc-policies,.wc-queue,.wc-health,.wc-inbox) h3 {display:flex; align-items:center; gap:8px; margin:0; font-size:15.5px; font-weight:620; color:var(--wls-text)}
+#wls-admin .wls-main :is(.wc-policies,.wc-clear) p {font-size:13px; line-height:1.55; color:var(--wls-text-secondary); margin:0; max-width:77ch}
+#wls-admin .wc-policies .wc-shortcut {margin-top:auto; align-self:flex-start; padding-bottom:0}
+#wls-admin .wc-queue {margin:0 0 14px}
+#wls-admin .wc-clear {border-top:var(--ui-line); padding:14px 0 0; margin-top:14px; display:flex; align-items:center; gap:12px}
+#wls-admin .wc-clear>svg {padding:8px; width:34px; height:34px; border-radius:50%; color:var(--ui-green); background:color-mix(in srgb,var(--ui-green) 10%,transparent); flex:none}
+#wls-admin .wc-clear>div {flex:1}
+#wls-admin .wc-clear strong {display:block; font-size:14px; font-weight:560; line-height:1.5; margin-bottom:2px}
+#wls-admin .wc-clear .wc-shortcut {margin-left:auto}
+#wls-admin .wc-queue:not(.wf-renewals) .wc-clear>svg {background:var(--ui-sub); color:var(--wls-text-muted)}
+#wls-admin .wc-inbox,#wls-admin .wc-health {margin:14px 0 10px}
+@media(max-width:960px) {
+    #wls-admin .wc-policies {grid-template-columns:1fr}
+}
+@media(max-width:700px) {
+    #wls-admin .wc-policies {gap:10px; margin-bottom:10px}
+    #wls-admin .wc-policies>section,#wls-admin[data-wls-tab=renewals] .wls-main .wa-panel.wc-queue {padding:13px}
+    #wls-admin .wc-clear {align-items:start; gap:7px 9px; display:grid; grid-template-columns:auto 1fr}
+    #wls-admin .wc-clear .wc-shortcut {grid-column:2; margin:0}
+    #wls-admin .wc-clear>svg {padding:5px; width:26px; height:26px}
+    #wls-admin .wc-managed {flex-direction:column; align-items:stretch; gap:1px}
+    #wls-admin .wa-catalog-policy .wa-product-maintenance .wc-managed label {flex:auto}
+    #wls-admin .wc-managed .wc-shortcut {min-height:32px; align-self:flex-start}
+    #wls-admin .wd-report .wc-profit .pricing-table td {padding:4px 0}
+    #wls-admin .wd-report .wc-profit .pricing-table .wc-num {text-align:left; white-space:normal}
+    #wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts div:nth-child(n+4) {display:block}
+    #wls-admin .wd-sheet.wa-panel .wa-monthly .wa-bill-facts div:nth-child(n+4) dd {margin-top:3px}
+    #wls-admin .wd-report .wc-breakdown {display:flex; flex-wrap:wrap; gap:1px}
+    #wls-admin .wc-breakdown button {flex:1 1 0; flex-direction:column; min-height:46px; gap:1px; padding:5px 2px; font-size:12px}
+    #wls-admin .wc-breakdown button span {font-size:11px; line-height:1.4; min-width:18px}
+}

@@ -1,0 +1,227 @@
+<?php
+declare(strict_types=1);
+namespace WISECP\Modules\Servers\WhiteLabelServices;
+defined("CORE_FOLDER") or exit;
+
+use DomainException;
+
+require_once __DIR__.'/ClientView.php';
+require_once __DIR__.'/CatalogPricing.php';
+require_once __DIR__.'/CatalogPortal.php';
+require_once __DIR__.'/CatalogForms.php';
+require_once __DIR__.'/CatalogNative.php';
+
+final class Catalog
+{
+    public const TERMS = ['m'=>[1,'month'],'q'=>[3,'month'],'s'=>[6,'month'],
+        'a'=>[1,'year'],'b'=>[2,'year'],'t'=>[3,'year']];
+
+    public function __construct(private ApiClient $api) {}
+
+    public static function id(mixed $id): int
+    {
+        if ((!is_int($id) && !is_string($id)) || (string)(int)$id !== (string)$id || (int)$id <= 0) {
+            throw new DomainException('Invalid catalog identifier or quantity.');
+        }
+        return (int)$id;
+    }
+
+    private function listing(string $path, string $key): array
+    {
+        $data = $this->api->request('GET', $path);
+        $rows = $data[$key] ?? [];
+        $meta = $data['pagination'] ?? $data['meta'] ?? $data;
+        if (!is_array($rows) || !$rows || !empty($meta['next_page']) || !empty($meta['has_more'])
+            || ($meta['total_pages'] ?? 1) > 1 || ($meta['total'] ?? 0) > count($rows)) {
+            throw new DomainException('Empty or incomplete catalog.');
+        }
+        $seen = [];
+        foreach ($rows as $row) {
+            $id = self::id($row['id'] ?? null);
+            if (isset($seen[$id])) throw new DomainException('Duplicate catalog identifier.');
+            $seen[$id] = true;
+        }
+        return array_values($rows);
+    }
+
+    public function categories(): array
+    {
+        // The public catalog also sells domains, mail, hosting and dedicated servers.
+        return array_values(array_filter($this->listing('/category','categories'),static fn($row)=>
+            !in_array(strtolower((string)($row['slug'] ?? '')),['domains','hosting','email','dns','dedicated-servers'],true)));
+    }
+    public function products(string $category): array
+    {
+        $rows = $this->listing('/category/'.self::id($category).'/product','products');
+        return array_values(array_filter($rows,static function ($row) use ($category) {
+            $type = strtolower((string)($row['type'] ?? ''));
+            return in_array($type,['','3','vps','vds','cloud','lxc','container','virtual-server'],true)
+                && (string)($row['category_id'] ?? $category) === $category && empty($row['out_of_stock']);
+        }));
+    }
+
+    public function plan(string $id): array
+    {
+        $result = $this->api->request('GET','/order/'.self::id($id));
+        if (self::id($result['product']['id'] ?? null) !== (int)$id) throw new DomainException('Wrong order form.');
+        return $result;
+    }
+
+    private static function periods(array $product,array &$flex): array
+    {
+        if (!empty($product['out_of_stock'])) throw new DomainException('Plan is out of stock.');
+        $items = $product['periods'] ?? [];
+        foreach ($product['config']['product'] ?? [] as $field) {
+            if (($field['id'] ?? '') === 'cycle') $items = $field['items'] ?? [];
+        }
+        $periods = [];
+        $zeros = 0;
+        foreach ($items as $row) {
+            $cycle = $row['value'] ?? '';
+            if (!isset(self::TERMS[$cycle]) || isset($periods[$cycle])) throw new DomainException('Invalid billing cycle.');
+            if (!bccomp(CatalogPricing::decimal($row['price'] ?? ''),'0',8)) ++$zeros;
+            $periods[$cycle] = $row;
+        }
+        if (!$periods) throw new DomainException('Missing billing periods.');
+        if ($zeros) {
+            if ($zeros !== count($periods) || !isset($periods['m']) || array_diff(array_keys($periods),['m','q','s','a'])
+                || !preg_match('/\bFlex\b/i',(string)($product['name'] ?? ''))) {
+                throw new DomainException('Missing plan price.');
+            }
+            [$base,$flex] = CatalogForms::flexMinimum($product);
+            foreach ($periods as $symbol=>&$term) {
+                if (bccomp(CatalogPricing::decimal($term['setup'] ?? 0),'0',8)) throw new DomainException('Unsupported Flex setup fee.');
+                [$duration,$unit] = self::TERMS[$symbol];
+                $months = $unit === 'year' ? $duration * 12 : $duration;
+                $term['price'] = bcmul($base,(string)$months,8);
+            }
+            unset($term);
+        }
+        return $periods;
+    }
+
+    public static function offer(array $listing,array $p,int $category,CatalogPricing $pricing,?CatalogPricing $optionPricing=null): array
+    {
+        $id = self::id($listing['id'] ?? null);
+        if (self::id($p['id'] ?? null) !== $id || !empty($listing['out_of_stock'])) {
+            throw new DomainException('Unavailable plan.');
+        }
+        $name = trim(strip_tags((string)($p['name'] ?? $listing['name'] ?? '')));
+        if ($name === '') throw new DomainException('Missing product name.');
+        if ((int)($p['category_id'] ?? $category) !== $category) throw new DomainException('Plan changed category.');
+        $pricing->currency($p);
+        $pricing->currency($listing);
+        foreach ($listing['periods'] ?? [] as $term) $pricing->currency($term);
+        foreach ($p['config']['product'] ?? [] as $field) {
+            if (($field['id'] ?? '') === 'cycle') $pricing->currency($field);
+        }
+        $prices = $setup = $warnings = $costs = $base = [];
+        $flex = [];
+        foreach (self::periods($p,$flex) as $key=>$row) {
+            $pricing->currency($row);
+            $costs[$key] = $row['price'];
+            $base[$key]=[bcadd((string)$row['price'],'0',8),bcadd((string)($row['setup'] ?? 0),'0',8)];
+            $prices[$key] = $pricing->sale($row['price'],true);
+            $setup[$key] = $pricing->sale($row['setup'] ?? 0);
+        }
+        ksort($base);
+        $options = CatalogForms::parse($p,$optionPricing ?? $pricing,$warnings,$flex);
+        $hostnameRequired = in_array('domain',array_column($p['config']['product'] ?? [],'id'),true);
+        return compact('id','name','costs','prices','setup','options','warnings','hostnameRequired') + [
+            'base_digest'=>hash('sha256',serialize($base)),'status'=>'preview','local_id'=>null,'location_id'=>$p['location_id'] ?? null,
+            'series_id'=>$p['series_id'] ?? null,'upgrade_ids'=>$p['upgrade_ids'] ?? [],
+        ];
+    }
+
+    public function import(array $input): array
+    {
+        if (!\Admin::isPrivilege(['PRODUCTS_OPERATION'])) throw new DomainException('Access denied.');
+        $pricing = new CatalogPricing($input);
+        $category = self::id($input['category_id'] ?? null);
+        $categories = array_column($this->categories(),null,'id');
+        if (!isset($categories[$category])) throw new DomainException('Missing category.');
+        $products = array_column($this->products((string)$category),null,'id');
+        $ids = $input['product_ids'] ?? [$input['product_id'] ?? null];
+        if (!is_array($ids) || !$ids) throw new DomainException('Select a plan.');
+        $items = [];
+        $groups = CatalogPortal::groups();
+        $slug = (string)($categories[$category]['slug'] ?? '');
+        $store = new Store($this->api->accountKey());
+        $native = new CatalogNative($this->api);
+        foreach ($ids as $id) {
+            $id = self::id($id);
+            if (!isset($products[$id]) || isset($items[$id])) throw new DomainException('Missing or duplicate plan.');
+            $p = $this->plan((string)$id)['product'];
+            $previous = $native->previous($id);
+            if (!$previous && !empty($input['update_prices'])) throw new DomainException('Cannot reprice an unlinked plan.');
+            // A new margin applies to the base periods only. Check existing add-ons
+            // with their original policy, including in a normal import preview.
+            $original = $previous['option_pricing'] ?? $previous['pricing'] ?? null;
+            $optionPricing = ($original['source_currency'] ?? null) === $pricing->details['source_currency']
+                ? new CatalogPricing($original) : $pricing;
+            $offer = self::offer($products[$id],$p,$category,$pricing,$optionPricing);
+            $offer['local_id'] = $previous['local_id'] ?? null;
+            $listing = $products[$id] + ['description'=>$p['description'] ?? ''];
+            $items[$id] = CatalogPortal::placement($offer,$listing,$slug,$input,$groups,$store);
+        }
+        // Compare the same normalized offer that will be written, without a second API read.
+        $digest = hash('sha256',serialize([
+            $category,$slug,$items,array_diff_key($pricing->details,['date'=>true]),$input['currency_id'] ?? null,
+            $input['brand_prefix'] ?? '',$input['strip_location'] ?? false,$input['hidden'] ?? true,
+            $input['update_prices'] ?? false,$input['promo_code'] ?? '',
+        ]));
+        if (isset($input['expected_digest']) && !hash_equals($digest,$input['expected_digest'])) {
+            throw new DomainException('Provider offer changed. Preview the selection again.');
+        }
+        $items = $native->apply($items,$input,$pricing->details);
+        foreach ($items as &$item) unset($item['base_digest']);
+        unset($item);
+        return ['items'=>array_values($items),'pricing'=>$pricing->details,'digest'=>$digest];
+    }
+
+    public static function orderPayload(array $options,array $service,array $product,array $plan): array
+    {
+        $info = $options['creation_info'] ?? [];
+        $id = self::id($info['wls_product_id'] ?? null);
+        $p = $plan['product'] ?? [];
+        if (self::id($p['id'] ?? null) !== $id || self::id($service['quantity'] ?? 1) !== 1 || self::id($service['qty'] ?? 1) !== 1) {
+            throw new DomainException('Invalid product or quantity.');
+        }
+        $duration = self::id($service['period_time'] ?? null);
+        $period = $service['period'] ?? '';
+        if ($period === 'month' && in_array($duration,[12,24,36],true)) {
+            $duration = intdiv($duration,12);
+            $period = 'year';
+        }
+        $cycle = array_search([$duration,$period],self::TERMS,true);
+        $flex = [];
+        $periods = self::periods($p,$flex);
+        if (!$cycle || !isset($periods[$cycle])) throw new DomainException('Unsupported billing period.');
+        $rows = [['currency_code'=>$product['module_data']['wls_source_currency'] ?? null],$plan,$p,$periods[$cycle]];
+        foreach ($p['config']['product'] ?? [] as $field) {
+            if (($field['id'] ?? '') === 'cycle') $rows[] = $field;
+        }
+        foreach ($p['config']['forms'] ?? [] as $field) {
+            $rows[] = $field;
+            foreach ($field['items'] ?? [] as $item) $rows[] = $item;
+        }
+        // ISO XXX denotes no currency. Legacy unlabeled orders only compare raw values at par.
+        $currency = CatalogPricing::resolve($info['wls_source_currency'] ?? null,...$rows) ?? 'XXX';
+        $pricing = new CatalogPricing(['currency'=>$currency,'source_currency'=>$currency,'rate'=>1]);
+        $warnings = [];
+        $live = CatalogForms::parse($p,$pricing,$warnings,$flex,true);
+        if ($warnings || !empty($info['wls_review'])) throw new DomainException('Review order form.');
+        $custom = CatalogForms::selected($service,$info['wls_forms'] ?? [],$live,$cycle);
+        $body = ['product_id'=>$id,'cycle'=>$cycle,'pay_method'=>120,'custom'=>$custom];
+        $hostname = trim((string)($options['domain'] ?? $service['domain'] ?? $options['hostname'] ?? ''));
+        if (!$hostname) $hostname = trim((string)($service['hostname'] ?? $options['hostname'] ?? ''));
+        if ($hostname === '' && in_array('domain',array_column($p['config']['product'] ?? [],'id'),true)) {
+            throw new DomainException('A hostname is required for this plan.');
+        }
+        if ($hostname !== '') $body['domain'] = $body['hostname'] = $hostname;
+        $promo = trim((string)($info['wls_promo_code'] ?? ''));
+        if ($promo === '') $promo = trim((string)($options['wls_promo_code'] ?? ''));
+        if (!in_array(strtoupper($promo),['','OFF','NONE','-','DISABLED'],true)) $body['promocode'] = $promo;
+        return $body;
+    }
+}

@@ -1,0 +1,54 @@
+#wls-admin .wls-main button.wc-shortcut {
+    appearance:none; background:transparent; border:0; cursor:pointer; margin:0; box-shadow:none;
+    min-height:32px; color:var(--wls-accent-text); font:inherit; font-weight:580; font-size:13px;
+}
+#wls-admin .wls-main form.wp-settings.wa-form[data-settings] {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:13px; padding:15px 16px;
+    margin:12px 0; border:1px solid var(--wls-border); border-radius:11px;
+    background:var(--ui-sub); color:var(--wls-text); scroll-margin-block:86px 16px;
+}
+#wls-admin .wls-main form.wp-settings.wa-form[data-settings][hidden],#wls-admin .wls-main .wp-settings [hidden],
+#wls-admin .wls-main .wp-settings output:empty {display:none}
+
+#wls-admin .wls-main .wp-settings .wp-fields {
+    display:grid; grid-template-columns:minmax(156px,.72fr) minmax(170px,1fr) minmax(210px,1.6fr);
+    align-items:center; gap:14px 24px;
+}
+#wls-admin .wls-main .wp-settings[data-settings=billing] .wp-fields {grid-template-columns:1.08fr 1fr 1fr}
+#wls-admin .wp-settings[data-settings=billing] .wp-context {grid-column:1/-1}
+#wls-admin .wls-main .wp-settings.wa-form .wp-fields>label {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; margin:0;
+    color:var(--wls-text-secondary); font-size:13px; line-height:1.45; font-weight:550; align-self:start;
+}
+#wls-admin .wls-main .wp-settings .wp-toggle {cursor:pointer}
+#wls-admin .wp-state {display:flex; align-items:center; position:relative; min-height:38px; gap:9px}
+#wls-admin .wls-main .wp-toggle .wp-state input[role=switch] {
+    position:absolute; inset-inline-start:0; top:50%; transform:translateY(-50%); width:39px;
+    height:26px; margin:0; opacity:0; z-index:1; cursor:pointer;
+}
+#wls-admin .wp-state strong {font-size:13px; color:var(--wls-text-secondary)}
+#wls-admin .wp-state .wp-track {position:relative; width:38px; height:22px; border-radius:15px; background:var(--wls-text-muted); transition:background .15s}
+#wls-admin .wp-state .wp-track::after {content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; background:#fff; border-radius:50%; transition:transform .15s}
+#wls-admin .wp-state input:checked + .wp-track {background:var(--wls-accent-text)}
+#wls-admin .wp-state input:checked + .wp-track::after {transform:translateX(16px)}
+#wls-admin .wp-state input:checked ~ strong {color:var(--wls-accent-text)}
+#wls-admin .wp-state input:focus-visible + .wp-track {outline:2px solid var(--wls-accent-text); outline-offset:3px}
+#wls-admin .wls-main .wp-settings .wp-context p {font-size:12.5px; line-height:1.55; color:var(--wls-text-secondary); margin:0}
+#wls-admin .wls-main .wp-settings .wp-money {position:relative; display:block}
+#wls-admin .wls-main .wp-settings .wp-money input {padding-right:55px; width:100%}
+#wls-admin .wls-main .wp-settings .wp-money>span {position:absolute; right:12px; top:50%; transform:translateY(-50%); pointer-events:none; font-size:12px}
+#wls-admin .wls-main .wp-settings .wp-footer {display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; justify-content:flex-end; border-top:1px solid var(--wls-border); padding-top:12px}
+#wls-admin .wp-footer .wp-draft {font-size:12.5px; font-weight:550; color:var(--wls-accent-text); margin-inline-end:auto; flex:1 1 240px}
+#wls-admin .wls-main .wp-settings .wp-footer button {flex:0 0 auto}
+#wls-admin .wd-forward-form[inert] {opacity:.62}
+@media(max-width:1080px) {
+    #wls-admin .wls-main .wp-settings .wp-fields, #wls-admin .wls-main .wp-settings[data-settings=billing] .wp-fields {grid-template-columns:1fr 1fr}
+    #wls-admin .wp-settings .wp-context, #wls-admin .wp-settings[data-settings=billing] .wp-toggle {grid-column:1/-1}
+}
+@media(max-width:620px) {
+    #wls-admin .wls-main .wp-settings .wp-fields, #wls-admin .wls-main .wp-settings[data-settings=billing] .wp-fields {grid-template-columns:minmax(0,1fr); gap:10px}
+    #wls-admin .wls-main form.wp-settings.wa-form[data-settings] {padding:12px}
+    #wls-admin .wls-main .wp-settings .wp-footer {gap:8px 14px}
+    #wls-admin .wls-main .wp-settings .wp-footer button {max-width:100%; white-space:normal}
+}
+@media(prefers-reduced-motion:reduce) {#wls-admin .wp-state .wp-track, #wls-admin .wp-state .wp-track::after {transition:none}}

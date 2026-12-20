@@ -1,0 +1,347 @@
+/* Keep the table responsive to the room left by the admin navigation. */
+#wls-admin :is([data-catalog],.wa-catalog-policy) {
+    container-type:inline-size;
+    --catalog-inset:20px;
+    font-variant-numeric:tabular-nums;
+}
+#wls-admin [data-catalog] .loc-grid {gap:10px; margin-bottom:12px; grid-template-columns:repeat(4,minmax(0,1fr))}
+#wls-admin [data-catalog] .loc-grid:has([data-loc="other"]) {grid-template-columns:repeat(5,minmax(0,1fr))}
+#wls-admin [data-catalog] .loc-card {
+    position:relative; flex-direction:row; align-items:center; gap:12px; padding:10px 14px;
+    border-radius:var(--wls-radius); box-shadow:none;
+    transition:background-color .16s ease, border-color .16s ease;
+}
+#wls-admin [data-catalog] .loc-card:hover {transform:none; background-color:var(--wls-surface-2)}
+#wls-admin [data-catalog] .loc-card.active {background-color:var(--wls-accent-soft); border-color:var(--wls-accent)}
+#wls-admin [data-catalog] .loc-card>.wa-icon {display:none; color:var(--wls-accent-text); margin-left:auto; width:16px}
+#wls-admin [data-catalog] .loc-card.active>.wa-icon {display:block}
+#wls-admin [data-catalog] .loc-title {display:block; font-size:14px; letter-spacing:-.015em}
+#wls-admin [data-catalog] .loc-counts {font-size:12px; gap:2px 12px; line-height:1.4}
+#wls-admin [data-catalog] .loc-counts>span {font-weight:450; color:var(--wls-text-muted)}
+#wls-admin [data-catalog] .loc-counts b {color:var(--wls-accent-text); font-weight:650}
+#wls-admin [data-catalog] .c-in b {color:var(--wls-emerald)}
+#wls-admin [data-catalog] .wls-flag-lg {width:33px; height:22px; border-radius:5px}
+
+#wls-admin :is(.wa-catalog-list,.wa-catalog-policy) {
+    background:var(--wls-surface); border:1px solid var(--wls-border); border-radius:var(--wls-radius);
+}
+#wls-admin .wa-catalog-head {
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding-inline:var(--catalog-inset); border-bottom:1px solid var(--wls-border);
+}
+#wls-admin .wa-catalog-head .tab-buttons {gap:20px; padding:0; border:0; border-radius:0; background:none; flex-wrap:nowrap}
+#wls-admin .wa-catalog-head .tab-btn {
+    padding:0 2px; min-height:50px; margin-bottom:-1px; gap:8px; border:0; border-radius:0;
+    background:none; color:var(--wls-text-muted); font-size:14px; letter-spacing:-.015em;
+    transition:color .16s ease, box-shadow .16s ease;
+}
+#wls-admin .wa-catalog-head .tab-btn:hover {color:var(--wls-text)}
+#wls-admin .wa-catalog-head .tab-btn[aria-pressed=true] {color:var(--wls-accent-text); box-shadow:inset 0 -2px var(--wls-accent)}
+#wls-admin .wa-catalog-head .tab-btn .badge {padding:1px 7px; font-size:12px; border:0}
+#wls-admin .wa-catalog-head .tab-btn.active .badge {background:var(--wls-accent-soft); color:inherit}
+#wls-admin .wa-catalog-search {position:relative; flex:0 1 282px; min-width:0}
+#wls-admin .wa-catalog-search .wa-icon {position:absolute; top:50%; transform:translateY(-50%); left:12px; color:var(--wls-text-muted); width:16px; pointer-events:none}
+#wls-admin .wa-catalog-search input {width:100%; height:36px; padding-left:36px; background:var(--wls-bg); font-size:13px}
+#wls-admin .wa-catalog-settings {
+    display:grid; grid-template-columns:minmax(114px,.52fr) minmax(210px,1.18fr) minmax(188px,1fr) minmax(200px,.95fr);
+    gap:4px 16px; align-items:center; padding:10px var(--catalog-inset);
+    border-bottom:1px solid var(--wls-border); background:color-mix(in srgb,var(--wls-surface-2) 52%,transparent);
+}
+#wls-admin .wa-catalog-settings [data-configure] {display:none}
+#wls-admin .wa-catalog-settings #wa-import-settings {display:contents}
+#wls-admin .wa-catalog-settings .setup-field {grid-row:1/3; align-self:end}
+#wls-admin .wa-catalog-settings .setup-field label {font-size:12px; margin-bottom:3px}
+#wls-admin .wa-catalog-settings .setup-field :is(select,input) {height:36px; font-size:13px; border-color:var(--wls-border-strong)}
+#wls-admin .wa-catalog-settings .wa-check {display:flex; gap:8px; align-items:center; cursor:pointer; font-size:13px; color:var(--wls-text-secondary); min-height:25px}
+#wls-admin .wa-catalog-settings [data-existing] {grid-column:2/-1; grid-row:1/3}
+#wls-admin .wa-catalog-markup>div {position:relative}
+#wls-admin .wa-catalog-markup>div span {position:absolute; inset:50% 12px auto auto; transform:translateY(-50%); color:var(--wls-text-muted); pointer-events:none}
+#wls-admin .wa-catalog-markup #wa-markup {padding-right:32px; font-weight:600}
+#wls-admin .wa-catalog-list .filter-toolbar {padding:8px var(--catalog-inset); margin:0; gap:10px}
+#wls-admin .wa-catalog-list .series-pill {font-size:12px; font-weight:550; padding:6px 12px; line-height:1.4}
+#wls-admin .wa-catalog-list .wc-state {margin:0; max-width:100%; min-width:0}
+#wls-admin .wa-catalog-list .wc-state select {height:34px; min-height:34px; padding-block:4px; max-width:100%; font-size:13px; font-weight:600}
+#wls-admin .wa-catalog-list .bulk-actions {gap:8px; margin-inline-start:auto}
+#wls-admin .wa-catalog-list .bulk-actions button {min-height:36px; line-height:1.35; padding:7px 12px; font-size:13px; justify-content:center; white-space:normal}
+#wls-admin .wa-catalog-list [data-count] {font-size:12px; border-radius:5px; padding:1px 6px; margin-left:3px; background:rgba(255,255,255,.16)}
+#wls-admin .wa-catalog-list [data-bulk]:disabled {background:var(--wls-surface-2); border-color:var(--wls-border); color:var(--wls-text-muted); box-shadow:none; opacity:1}
+#wls-admin .wa-catalog-list .wc-choices {display:flex; gap:10px; align-items:center; padding:4px var(--catalog-inset); border-top:1px solid var(--wls-border); color:var(--wls-text-muted); font-size:12px}
+#wls-admin .wa-catalog-list .wc-choices label {display:flex; gap:8px; align-items:center; min-height:40px; cursor:pointer; margin:0; font-size:inherit}
+#wls-admin .wa-catalog-list :is([data-mobile-order],.wc-mobile-selection) {display:none}
+#wls-admin .wa-catalog-list [data-undo-selection] {margin-inline-start:10px}
+#wls-admin .wa-catalog-list [data-bulk]:disabled [data-count] {background:var(--wls-surface-3)}
+
+#wls-admin .wa-catalog-list .pricing-table {table-layout:fixed; width:100%}
+#wls-admin .wa-catalog-list .pricing-table :is(td,th) {padding:10px 8px; white-space:normal; overflow-wrap:anywhere}
+#wls-admin .wa-catalog-list .pricing-table th {
+    padding-block:0; text-transform:none; font-size:12px; line-height:1.3; letter-spacing:0;
+    font-weight:550; color:var(--wls-text-secondary); border-top:1px solid var(--wls-border);
+}
+#wls-admin .wa-catalog-list .pricing-table :is(td,th).wa-tick {width:48px; padding:0 0 0 8px}
+#wls-admin .wa-catalog-list .wa-tick label {cursor:pointer; display:grid; place-items:center; min-height:36px}
+#wls-admin .wa-catalog-list .wa-place {width:10%}
+#wls-admin .wa-catalog-list td.wa-place>span {display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--wls-text-secondary); font-weight:550}
+#wls-admin .wa-catalog-list .wa-specs {width:18%}
+#wls-admin .wa-catalog-list .spec-tags {min-width:0; max-width:100%; gap:4px}
+#wls-admin .wa-catalog-list .spec-tag {white-space:normal; font-size:12px; padding:2px 6px; border-radius:5px}
+#wls-admin .wa-catalog-list .product-name {min-width:0; max-width:none; font-size:14px; letter-spacing:-.015em; line-height:1.4}
+#wls-admin .wa-item-title {display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px}
+#wls-admin .wa-item-meta .product-sub {margin:0; font-size:inherit}
+#wls-admin .wa-item-meta {display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; color:var(--wls-text-muted); font-size:12px; margin-top:2px}
+#wls-admin .wa-item-title .wa-badge {font-size:11px; padding:1px 6px; max-width:100%}
+#wls-admin .wa-catalog-list .wa-price {text-align:right; width:15%}
+#wls-admin .wa-catalog-list .wa-cost {width:12%}
+#wls-admin .wa-catalog-list .wa-price strong {font-size:15px; font-weight:600; color:var(--wls-text); letter-spacing:-.015em}
+#wls-admin .wa-catalog-list .wa-price [data-sale] {color:var(--wls-emerald)}
+#wls-admin .wa-catalog-list .wa-price small {font-size:12px; max-width:none}
+#wls-admin .wa-catalog-list .wa-price :is([data-sale-margin],[data-current-margin]) {margin-top:2px; font-size:11.5px}
+#wls-admin .wa-catalog-list .pricing-table .wa-item-action {width:114px; padding-right:var(--catalog-inset); text-align:right}
+#wls-admin .wa-catalog-list .wa-item-action button {font-size:12px; min-height:34px; padding:7px 12px; width:100%; white-space:normal; box-shadow:none}
+#wls-admin .wa-catalog-list [data-sort] {display:inline-flex; align-items:center; gap:6px; text-align:inherit; min-height:36px}
+#wls-admin .wa-catalog-list [data-sort]::after {
+    content:""; width:6px; height:6px; flex:none; margin-bottom:3px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+    transform:rotate(45deg); opacity:.58;
+}
+#wls-admin .wa-catalog-list [aria-sort=ascending] [data-sort]::after {transform:rotate(225deg); margin-block:3px 0}
+#wls-admin .wa-catalog-list :is([aria-sort] [data-sort],[data-sort]:hover) {color:var(--wls-accent-text)}
+#wls-admin .wa-catalog-list>[data-selection-scope].wa-warning {margin:0; padding:0 var(--catalog-inset) 10px; color:var(--wls-amber)}
+#wls-admin .wa-catalog-list .wa-item .wa-warning {margin:4px 0 0}
+#wls-admin .wa-catalog-list [data-empty] {padding:24px 16px; text-align:center; color:var(--wls-text-muted); border-bottom:1px solid var(--wls-border)}
+#wls-admin .wa-catalog-list [data-empty] .wa-icon {width:24px; height:24px; margin-bottom:8px}
+#wls-admin .wa-catalog-list [data-empty] button {margin:6px 8px 0}
+#wls-admin .wa-catalog-foot {display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 16px; align-items:baseline; padding:9px var(--catalog-inset)}
+#wls-admin .wa-catalog-foot :is(.wa-muted,summary) {font-size:12px; line-height:1.5; margin:0; padding:0}
+#wls-admin .wa-catalog-foot details {margin:0}
+#wls-admin .wa-catalog-foot details[open] {flex-basis:100%}
+
+/* Pricing rules and product maintenance share the same account and permissions. */
+#wls-admin .wa-panel.wa-catalog-policy {margin:16px 0; padding:0}
+#wls-admin .wa-catalog-policy .wa-heading {display:flex; justify-content:space-between; gap:8px; margin:0; padding:16px var(--catalog-inset) 0}
+#wls-admin .wa-catalog-policy h3 {display:flex; align-items:center; gap:9px; font-size:16px; letter-spacing:-.02em}
+#wls-admin .wa-catalog-policy h3 .wa-icon {color:var(--wls-accent-text)}
+#wls-admin .wa-policy-state {display:inline-flex; gap:7px; align-items:center; font-size:12px; color:var(--wls-text-muted); font-weight:550}
+#wls-admin .wa-policy-state::before {content:""; width:7px; height:7px; border-radius:50%; background:currentColor}
+#wls-admin .wa-policy-state[data-auto=on] {color:var(--wls-emerald)}
+#wls-admin .wa-policy-values {display:flex; flex-wrap:wrap; gap:10px 28px; padding:16px var(--catalog-inset)}
+#wls-admin .wa-policy-values>div {display:flex; gap:8px; flex-wrap:wrap; align-items:baseline}
+#wls-admin .wa-policy-values dt {font-size:13px; color:var(--wls-text-muted)}
+#wls-admin .wa-policy-values dd {font-size:13px; color:var(--wls-text); font-weight:600}
+#wls-admin .wa-catalog-policy .wa-cards {gap:12px; padding:0 var(--catalog-inset) 16px}
+#wls-admin .wa-catalog-policy .wa-cards>div {padding:0; border:0; background:transparent}
+#wls-admin .wa-catalog-policy .wa-cards dd {font-size:14px; padding-top:2px}
+#wls-admin .wa-catalog-policy>.wa-warning {padding-inline:var(--catalog-inset)}
+#wls-admin .wa-catalog-policy details {border-top:1px solid var(--wls-border); padding-inline:var(--catalog-inset); margin:0}
+#wls-admin .wa-catalog-policy summary {display:flex; align-items:center; font-size:13px; gap:9px; min-height:46px}
+#wls-admin .wa-catalog-policy summary::-webkit-details-marker {display:none}
+#wls-admin .wa-catalog-policy summary .wa-icon {width:16px}
+#wls-admin .wa-catalog-policy summary::after {content:""; width:8px; height:8px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 4px 4px auto; flex:none}
+#wls-admin .wa-catalog-policy details[open]>summary::after {transform:rotate(225deg); margin-block:4px 0}
+#wls-admin .wa-catalog-policy details p {font-size:13px; max-width:95ch; color:var(--wls-text-secondary)}
+#wls-admin .wa-catalog-policy details .wa-form:not(:has(.wa-scroll)) {padding:12px 0 16px; border:0; border-radius:0; margin:0; background:none; gap:10px 16px}
+#wls-admin .wa-catalog-policy .wa-form+.wa-form {border-top:1px solid var(--wls-border)}
+#wls-admin .wa-catalog-policy .wa-price-rules>.wa-check:nth-child(-n+2) {flex-basis:100%; padding:0}
+#wls-admin .wa-catalog-policy .wa-product-maintenance label:has(select) {flex:1 1 250px}
+#wls-admin .wa-catalog-policy .wa-product-maintenance select {width:100%; min-width:0}
+#wls-admin .wa-catalog-policy output:empty {display:none}
+#wls-admin .wa-catalog-policy output:not(:empty) {flex-basis:100%}
+#wls-admin .wa-confirm .wa-dialog-head h2 {font-size:17px; letter-spacing:-.02em}
+#wls-admin .wa-confirm .wa-dialog-actions {flex-wrap:wrap}
+#wls-admin .wa-confirm .wa-dialog-actions button {white-space:normal}
+#wls-admin .wa-confirm .wa-dialog-body {overflow-wrap:anywhere; min-height:0}
+#wls-admin .wa-confirm .wa-terms>div {border:1px solid var(--wls-border); padding:12px 14px}
+#wls-admin .wa-confirm .wa-terms b {font-size:16px}
+#wls-admin .wa-confirm .wa-offer {grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 12px}
+#wls-admin .wa-confirm .wa-offer>:not(strong,.wa-badge) {grid-column:1/-1}
+
+@container (min-width: 960px) {
+    #wls-admin .wa-catalog-list td.wa-price strong+small {display:inline; font-size:11.5px}
+    #wls-admin .wa-catalog-list td.wa-price strong {font-size:14px}
+}
+@container (max-width: 1000px) {
+    #wls-admin [data-catalog] .loc-card {gap:8px; padding:12px}
+    #wls-admin [data-catalog] .loc-title {font-size:13px}
+    #wls-admin [data-catalog] .wls-flag-lg {width:27px; height:18px}
+    #wls-admin [data-catalog] .loc-card.active>.wa-icon {display:none}
+    #wls-admin .wa-catalog-list .wa-place {width:82px}
+    #wls-admin .wa-catalog-list .wa-specs {width:15%}
+    #wls-admin .wa-catalog-list .pricing-table .wa-item-action {width:104px}
+    #wls-admin .wa-catalog-list .wa-item-action button {padding-inline:6px}
+    #wls-admin .wa-catalog-head .tab-buttons {gap:14px}
+    #wls-admin .wa-catalog-head .tab-btn {font-size:13px}
+}
+@container (min-width: 721px) and (max-width: 840px) {
+    #wls-admin .wa-catalog-list .bulk-actions {width:auto}
+    #wls-admin .wa-catalog-list .bulk-actions button {font-size:12px; padding:6px 9px}
+    #wls-admin .wa-catalog-head .tab-buttons {width:auto}
+    #wls-admin .wa-catalog-head .tab-btn {white-space:nowrap}
+}
+@container (max-width: 840px) {
+    #wls-admin :is(.wa-catalog-list,.wa-catalog-policy>*) {--catalog-inset:14px}
+    #wls-admin [data-catalog] .loc-grid {gap:6px}
+    #wls-admin [data-catalog] .loc-card .wa-city {display:none}
+    #wls-admin [data-catalog] .loc-grid:has([data-loc="other"]) {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:10px}
+    #wls-admin [data-catalog] .loc-card {padding:9px 10px}
+    #wls-admin [data-catalog] .loc-card .loc-counts {gap:2px 8px; font-size:11px}
+    #wls-admin [data-catalog] .loc-card[data-loc=other] {grid-column:1/-1}
+    #wls-admin .wa-catalog-settings {grid-template-columns:116px 1fr auto; gap:8px 14px; padding-block:8px; align-items:center}
+    #wls-admin .wa-catalog-settings .setup-field {grid-row:auto}
+    #wls-admin .wa-catalog-settings [data-existing] {grid-row:auto}
+    #wls-admin .wa-catalog-settings [data-configure] {display:inline-flex; align-self:end; justify-self:start; min-height:36px; font-size:13px}
+    #wls-admin .wa-catalog-settings [data-configure][aria-expanded=true] {background:var(--wls-accent-soft); color:var(--wls-accent-text); border-color:var(--wls-accent-border)}
+    #wls-admin .wa-catalog-settings #wa-import-settings {display:grid; grid-column:1/-1; grid-row:2; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px}
+    #wls-admin [data-configure][aria-expanded=false]+#wa-import-settings {display:none}
+    #wls-admin .wa-catalog-draft {grid-area:1/3; align-self:end; padding-bottom:5px}
+    #wls-admin .wa-catalog-list .wa-price {width:16%}
+    #wls-admin .wa-catalog-list .wa-specs {width:14%}
+    #wls-admin .wa-catalog-list .wa-cost {width:11%}
+    #wls-admin .wa-catalog-list .pricing-table :is(td,th) {padding-inline:6px}
+    #wls-admin .wa-catalog-list .pricing-table .wa-item-action {width:94px}
+    #wls-admin .wa-catalog-list .pricing-table :is(td,th).wa-tick {width:40px; padding:0 0 0 4px}
+}
+#wls-admin [data-catalog] .wc-location-mobile {display:none}
+#wls-admin [data-catalog] :is([data-clear-imported],[data-markup-error]) {margin:8px var(--catalog-inset)}
+@container (max-width: 560px) {
+    #wls-admin [data-catalog] .loc-grid {display:none}
+    #wls-admin [data-catalog] .wc-location-mobile {display:block; margin-bottom:10px; font-size:13px}
+    #wls-admin [data-catalog] .wc-location-mobile label {display:flex; align-items:center; gap:10px; margin:0}
+    #wls-admin #wc-location-info {display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px 10px;
+        font-size:12px; line-height:1.4; margin-top:6px; color:var(--wls-text-2)}
+    #wls-admin #wc-location-info b {color:var(--wls-text); font-variant-numeric:tabular-nums}
+    #wls-admin [data-catalog] [data-location-picker] {min-width:0; flex:1; width:100%; font-size:13px; height:38px}
+    #wls-admin [data-catalog] [data-bulk].wc-idle {display:none}
+    #wls-admin [data-catalog] .bulk-actions:not(:has([data-quick]:not([hidden]))):has(.wc-idle) {display:none}
+}
+@container (max-width: 720px) {
+    #wls-admin [data-catalog] .loc-grid {grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:10px}
+    #wls-admin [data-catalog] .loc-card .wa-city {display:inline}
+    #wls-admin .wa-catalog-head {display:grid; grid-template-columns:minmax(0,1fr); padding-block:0 8px; gap:8px}
+    #wls-admin .wa-catalog-head .tab-buttons {width:100%; gap:8px; border-bottom:1px solid var(--wls-border)}
+    #wls-admin .wa-catalog-head .tab-btn {min-height:42px; flex:1 1 auto; justify-content:center; padding:6px 0; gap:5px}
+    #wls-admin .wa-catalog-list .filter-toolbar {padding-block:8px}
+    #wls-admin .wa-catalog-list .bulk-actions {width:100%; gap:6px}
+    #wls-admin .wa-catalog-list .bulk-actions button {flex:1 1 auto; font-size:12px; padding:7px; min-height:36px; gap:5px}
+    #wls-admin .wa-catalog-list :is(table,thead,tbody) {display:block; width:100%}
+    #wls-admin .wa-catalog-list thead tr {display:flex; align-items:center; background:var(--wls-surface-2); border-block:1px solid var(--wls-border)}
+    #wls-admin .wa-catalog-list .pricing-table :is(td,th) {border:0; padding:0; width:auto; min-width:0}
+    #wls-admin .wa-catalog-list .pricing-table thead {display:none}
+    #wls-admin .wa-catalog-list .wc-choices [data-mobile-order] {display:block; flex:1 1 104px; min-width:84px; max-width:42%; height:38px; font-size:12px}
+    #wls-admin .wa-catalog-list .wc-choices label {flex:1 1 52%}
+    #wls-admin .wa-catalog-list .wc-mobile-selection:not([hidden]) {
+        display:flex; position:sticky; bottom:0; z-index:2; padding:8px var(--catalog-inset); gap:8px;
+        border-top:1px solid var(--wls-border); background:var(--wls-surface); justify-content:space-between
+    }
+    #wls-admin .wa-catalog-list .wc-mobile-selection button {min-height:40px; font-size:12px; white-space:normal; line-height:1.3}
+    #wls-admin .wa-catalog-list .wc-mobile-selection .wls-btn {display:inline-block; padding:7px 10px}
+    #wls-admin .wa-catalog-list .pricing-table :is(input,button) {scroll-margin-block-end:76px}
+    #wls-admin .wa-catalog-list tbody tr {
+        display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:6px;
+        padding:10px var(--catalog-inset); border-bottom:1px solid var(--wls-border);
+    }
+    #wls-admin .wa-catalog-list .pricing-table td.wa-tick {width:auto; padding:0}
+    #wls-admin .wa-catalog-list td.wa-tick label {min-height:40px; min-width:40px}
+    #wls-admin .wa-catalog-list .wa-item {align-self:center}
+    #wls-admin .wa-catalog-list .wa-specs {grid-column:2/-1}
+    #wls-admin .wa-catalog-list .wa-specs:has(.spec-tags:empty) {display:none}
+    #wls-admin .wa-catalog-list td.wa-price {
+        display:grid; grid-template-columns:minmax(78px,1fr) auto auto; gap:0 6px; grid-column:1/-1;
+        align-items:baseline; text-align:right; line-height:1.4;
+    }
+    #wls-admin .wa-catalog-list td.wa-price::before {content:attr(data-label); color:var(--wls-text-muted); font-size:12px; text-align:left}
+    #wls-admin .wa-catalog-list td.wa-price :is([data-sale-margin],[data-current-margin]) {grid-column:1/-1; margin:0}
+    #wls-admin .wa-catalog-list .pricing-table td.wa-item-action {grid-column:1/-1; width:auto; padding:0}
+    #wls-admin .wa-catalog-list .wa-item-action button {min-height:38px; width:auto; min-width:104px}
+}
+@container (max-width: 520px) {
+    #wls-admin :is(.wa-catalog-list,.wa-catalog-policy>*) {--catalog-inset:12px}
+    #wls-admin [data-catalog] .loc-card {display:grid; grid-template-columns:21px minmax(0,1fr); padding:8px 10px; gap:2px 7px}
+    #wls-admin [data-catalog] .loc-card>span:nth-child(2) {display:contents}
+    #wls-admin [data-catalog] .loc-card .loc-counts {grid-column:1/-1; gap:2px 10px; font-size:11.5px; margin:0}
+    #wls-admin [data-catalog] .wls-flag-lg {width:21px; height:14px; border-radius:3px}
+    #wls-admin [data-catalog] .loc-title {font-size:12px}
+    #wls-admin .wa-catalog-head .tab-btn {font-size:12px}
+    #wls-admin .wa-catalog-head .tab-btn .wa-icon {display:none}
+    #wls-admin .wa-catalog-head .tab-btn .badge {font-size:11px; padding-inline:5px}
+    #wls-admin .wa-catalog-settings {grid-template-columns:minmax(92px,.7fr) minmax(0,1.25fr); gap:4px 8px; padding-block:8px}
+    #wls-admin .wa-catalog-settings [data-configure] {width:100%; font-size:12px; white-space:normal; padding:6px; gap:5px}
+    #wls-admin .wa-catalog-settings #wa-import-settings {grid-template-columns:1fr}
+    #wls-admin .wa-catalog-settings .setup-field label {font-size:12px; margin-bottom:4px}
+    #wls-admin .wa-catalog-settings .wa-check {font-size:12px; min-height:26px}
+    #wls-admin .wa-catalog-draft {grid-area:auto/1/auto/-1; padding:0}
+    #wls-admin .wa-catalog-list .series-pill {padding:6px 10px}
+    #wls-admin .wa-catalog-list .bulk-actions button .wa-icon {display:none}
+    #wls-admin .wa-catalog-foot {gap:8px}
+    #wls-admin .wa-policy-values {display:grid; gap:8px}
+    #wls-admin .wa-policy-values>div {justify-content:space-between}
+    #wls-admin .wa-catalog-policy .wa-heading {padding-top:14px}
+    #wls-admin .wa-catalog-policy .wa-form .wls-btn {width:100%}
+    #wls-admin .wa-confirm .wa-offer {grid-template-columns:1fr}
+    #wls-admin .wa-confirm :is(.wa-dialog-head,.wa-dialog-body,.wa-dialog-actions) {padding:12px}
+}
+@container (max-width: 350px) {
+    #wls-admin [data-catalog] .loc-card {padding-inline:8px; column-gap:4px}
+    #wls-admin [data-catalog] .loc-card .wa-city {display:none}
+    #wls-admin .wa-catalog-list .bulk-actions button {flex:1 1 45%; font-size:11.5px; padding:6px 4px}
+    #wls-admin .wa-catalog-list [data-count] {margin-left:0; padding:1px 4px}
+}
+
+/* Both ends of a long table offer direct access to every matching page. */
+#wls-admin .wa-catalog-pager {
+    display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; padding:6px var(--catalog-inset);
+    font-size:12px; color:var(--wls-text-muted); scroll-margin-block-start:8px;
+}
+#wls-admin [data-catalog-pager=top] {border-top:1px solid var(--wls-border)}
+#wls-admin [data-catalog-pager=bottom] {border-bottom:1px solid var(--wls-border)}
+#wls-admin .wa-page-range [data-range] {color:var(--wls-text-secondary); font-weight:550}
+#wls-admin .wa-page-selection {display:inline-flex; align-items:center; gap:4px; color:var(--wls-accent-text)}
+#wls-admin .wa-page-selection b {font-weight:650}
+#wls-admin .wa-page-controls {margin-inline-start:auto; display:flex; align-items:center; gap:4px}
+#wls-admin .wa-catalog-pager button {display:inline-grid; place-items:center; width:32px; height:32px; color:var(--wls-text-secondary); border-radius:7px}
+#wls-admin .wa-catalog-pager [data-clear-selection] {width:26px; height:26px; color:inherit}
+#wls-admin .wa-catalog-pager [data-clear-selection] .wa-icon {width:14px; height:14px}
+#wls-admin .wa-catalog-pager button:hover:not(:disabled) {color:var(--wls-text); background:var(--wls-surface-3)}
+#wls-admin .wa-catalog-pager button:disabled {opacity:.4}
+#wls-admin .wa-catalog-pager [data-page-prev] .wa-icon {transform:rotate(180deg)}
+#wls-admin .wa-page-controls select {height:32px; min-width:76px; padding:4px 6px; border-radius:7px; font-size:12px; font-weight:550; text-align:center; cursor:pointer}
+@container (max-width: 620px) {
+    #wls-admin .wa-catalog-pager {display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:6px; padding-block:4px}
+    #wls-admin .wa-page-controls {grid-area:1/2; gap:0}
+    #wls-admin .wa-page-controls :is(button,select) {height:36px}
+    #wls-admin .wa-page-controls button {width:36px}
+    #wls-admin .wa-page-selection {grid-column:1/-1; justify-content:space-between}
+    #wls-admin .wa-page-selection [data-clear-selection] {width:36px; height:32px}
+}
+
+/* Review one existing draft without touching the proposed price or bulk selection. */
+#wls-admin .wa-catalog-list .wa-item-action button+template+button {margin-top:5px}
+#wls-admin .wa-catalog-list .wa-item-action [data-row-action].wls-btn-secondary {font-weight:550}
+#wls-admin .wa-catalog-list .wa-item-meta a {color:var(--wls-accent-text); font-weight:550}
+#wls-admin #wc-publish {width:min(94vw,510px)}
+#wls-admin #wc-publish :is(.wa-dialog-head,.wa-dialog-actions) {padding:13px 18px}
+#wls-admin #wc-publish h2 {font-size:17px; line-height:1.3; letter-spacing:-.015em}
+#wls-admin #wc-publish .wa-dialog-head [data-publish-close] {margin-inline-start:auto; padding:7px; line-height:1; border-radius:6px}
+#wls-admin #wc-publish .wa-dialog-body {padding:18px; overflow-wrap:anywhere; min-height:0; font-size:13px}
+#wls-admin #wc-publish .wc-draft {display:grid; gap:3px; line-height:1.45}
+#wls-admin #wc-publish .wc-draft strong {font-size:16px; color:var(--wls-text)}
+#wls-admin #wc-publish .wc-setup {display:flex; align-items:flex-start; gap:6px; margin-block:12px; line-height:1.45}
+#wls-admin #wc-publish .wc-setup .wa-icon {width:16px; height:16px; margin-top:2px; color:var(--wls-accent-text)}
+#wls-admin #wc-publish .wc-terms {width:100%; border:1px solid var(--wls-border); border-spacing:0; border-collapse:separate; border-radius:8px; overflow:hidden; font-variant-numeric:tabular-nums}
+#wls-admin #wc-publish .wc-terms :is(th,td) {text-align:end; font-size:13px; padding:7px 10px; vertical-align:middle}
+#wls-admin #wc-publish .wc-terms th:first-child {text-align:start}
+#wls-admin #wc-publish .wc-terms thead th {font-weight:600; background:var(--ui-sub); font-size:12px}
+#wls-admin #wc-publish .wc-terms tbody :is(td,th) {border-top:1px solid var(--wls-border); color:var(--wls-text); font-weight:500}
+#wls-admin #wc-publish .wc-terms td:nth-child(2) {font-weight:650}
+#wls-admin #wc-publish p {font-size:inherit; margin:13px 0 0; line-height:1.5}
+#wls-admin #wc-publish output:not(:empty) {display:block; margin-top:14px; font-weight:600}
+#wls-admin #wc-publish output:not(.wa-error) {color:var(--wls-emerald)}
+#wls-admin #wc-publish .wa-dialog-actions {flex-wrap:wrap}
+#wls-admin #wc-publish .wa-dialog-actions button {white-space:normal}
+@container (max-width:720px) {
+    #wls-admin .wa-catalog-list .wa-item-action:has(template) {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px}
+    #wls-admin .wa-catalog-list .wa-item-action button+template+button {margin:0}
+    #wls-admin .wa-catalog-list .wa-item-action:has(template) button {flex:1 0 auto; min-height:40px}
+}
+@media (max-width:520px) {
+    #wls-admin #wc-publish :is(.wa-dialog-head,.wa-dialog-body,.wa-dialog-actions) {padding:12px}
+    #wls-admin #wc-publish .wc-terms :is(th,td) {padding:7px 6px; font-size:12px}
+    #wls-admin #wc-publish .wa-dialog-actions button {flex:1 1 auto; min-height:42px}
+}

@@ -1,0 +1,97 @@
+/* Use the same palette inside the admin shell and in a modal's top layer. */
+#wls-admin [data-wls-toasts] {
+    position:fixed;
+    inset:auto max(16px,env(safe-area-inset-right)) auto auto;
+    top:calc(var(--wls-topbar-h) + 12px);
+    z-index:2147483646;
+    display:grid;
+    gap:10px;
+    width:min(386px,calc(100vw - 32px));
+    pointer-events:none;
+    text-align:start;
+}
+#wls-admin [data-wls-toasts]:empty {display:none}
+#wls-admin [data-toast] {
+    --notice-fg:var(--wls-emerald);
+    --notice-bg:var(--wls-emerald-soft);
+    display:grid;
+    grid-template-columns:32px minmax(0,1fr) 32px;
+    align-items:start;
+    gap:11px;
+    padding:13px 10px 15px 14px;
+    position:relative;
+    overflow:hidden;
+    background:var(--wls-surface);
+    border:1px solid var(--wls-border-strong);
+    border-radius:13px;
+    box-shadow:0 12px 36px -10px rgb(8 13 33 / .24),0 3px 8px -4px rgb(8 13 33 / .18);
+    pointer-events:auto;
+    animation:wls-toast-enter .17s cubic-bezier(.25,.8,.25,1);
+}
+#wls-admin [data-toast-tone="error"] {--notice-fg:var(--wls-rose);--notice-bg:var(--wls-rose-soft)}
+#wls-admin [data-toast-tone="warning"] {--notice-fg:var(--wls-amber);--notice-bg:var(--wls-amber-soft)}
+#wls-admin [data-toast] svg {
+    display:block;
+    width:17px;
+    height:17px;
+    stroke:currentColor;
+    stroke-width:1.9;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    fill:none;
+}
+#wls-admin [data-toast] > svg {
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    box-sizing:border-box;
+    padding:6px;
+    color:var(--notice-fg);
+    background:var(--notice-bg);
+}
+#wls-admin [data-toast-title],#wls-admin [data-toast-message] {
+    display:block;
+    color:var(--wls-text);
+    font-size:14px;
+    line-height:1.4;
+    font-weight:650;
+    white-space:normal;
+    overflow-wrap:anywhere;
+}
+#wls-admin [data-toast-message] {margin-top:3px;color:var(--wls-text-secondary);font-size:13px;line-height:1.5;font-weight:400}
+#wls-admin [data-toast] button[data-toast-close] {
+    display:grid;
+    place-items:center;
+    width:32px;
+    height:32px;
+    border:none;
+    border-radius:8px;
+    padding:0;
+    margin:-5px 0 0;
+    color:var(--wls-text-secondary);
+    background:transparent;
+    cursor:pointer;
+}
+#wls-admin [data-toast] button[data-toast-close]:hover {background:var(--wls-hover);color:var(--wls-text)}
+#wls-admin [data-toast] button[data-toast-close]:focus-visible {outline:2px solid var(--wls-accent);outline-offset:1px}
+#wls-admin [data-toast]::after {
+    content:"";
+    position:absolute;
+    inset:auto 0 0;
+    height:2px;
+    background:var(--notice-fg);
+    transform-origin:left;
+    animation:wls-toast-elapsed var(--toast-duration) linear forwards;
+}
+#wls-admin [data-toast][data-paused]::after {animation-play-state:paused}
+@keyframes wls-toast-enter {from {opacity:0;transform:translateY(-6px)}}
+@keyframes wls-toast-elapsed {to {transform:scaleX(0)}}
+@media (max-width:520px) {
+    #wls-admin [data-wls-toasts] {top:calc(var(--wls-topbar-h) + 8px);right:max(10px,env(safe-area-inset-right));width:calc(100vw - 20px)}
+    #wls-admin [data-toast] {grid-template-columns:32px minmax(0,1fr) 40px;gap:9px;padding:12px 5px 14px 12px}
+    #wls-admin [data-toast] button[data-toast-close] {width:40px;height:40px;margin-top:-8px}
+}
+@media (prefers-reduced-motion:reduce) {
+    #wls-admin [data-toast],#wls-admin [data-toast]::after {animation:none}
+    #wls-admin [data-toast]::after {display:none}
+}
