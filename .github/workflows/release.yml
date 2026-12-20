@@ -104,7 +104,7 @@ jobs:
           repo="repos/$GITHUB_REPOSITORY"
           test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
           zip="WhiteLabelServices-WISECP-${TAG#v}.zip"
-          notes=$(printf 'WISECP 5.1 · PHP 8.2+\n\nKurulum için **%s** dosyasını indirin. [Kurulum ve güncelleme rehberi](https://github.com/%s/blob/%s/README.md)\n\nZIP SHA-256 \x60%s\x60\n\nECDSA P-256 · SHA-256 \x60%s\x60' "$zip" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$(jq -r .sha256 manifest.json)" "$PIN")
+          notes=$(printf 'WISECP 5.1 · PHP 8.2+\n\nDownload **%s** to install. [Installation and update guide](https://github.com/%s/blob/%s/README.md)\n\nZIP SHA-256 \x60%s\x60\n\nECDSA P-256 · SHA-256 \x60%s\x60' "$zip" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$(jq -r .sha256 manifest.json)" "$PIN")
           id=$(gh api "$repo/releases" --method POST -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
             -f name="WhiteLabelServices for WISECP $TAG" -f body="$notes" -F draft=true -F prerelease=false --jq .id)
           [[ "$id" =~ ^[1-9][0-9]*$ ]]
