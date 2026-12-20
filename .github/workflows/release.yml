@@ -1,0 +1,128 @@
+name: Build & Sign WLS WISECP Release
+run-name: WISECP ${{ inputs.tag }} · ${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag matching the module version, for example v1.0.1'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wisecp-stable-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'whitelabelservices/wisecp-reseller' &&
+      github.repository_id == '1503683932' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: wisecp-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+      PIN: 73366d95376feb80914beb625d056224906a56223a4b59b6ea06071d4fffb37b
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Confirm main, an unused release and a newer stable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<<"$tags"; then
+            echo 'A release or draft already exists. Never replace a published release. Review any failed draft before removing it and retrying.' >&2
+            exit 1
+          fi
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref==\"refs/tags/$TAG\") | .object.sha")
+          if [[ -n "$refs" && "$refs" != "$GITHUB_SHA" ]]; then echo 'Tag points elsewhere.' >&2; exit 1; fi
+          stable=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft==false and .prerelease==false) | .tag_name')
+          test "$(printf '%s\n' "$stable" "$TAG" | sort -V | tail -1)" = "$TAG"
+
+      - name: Lint PHP and JavaScript and package reviewed files
+        run: |
+          set -euo pipefail
+          module=coremio/modules/Servers/WhiteLabelServices
+          php -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);'
+          find "$module" -type f -name '*.php' -print0 | xargs -0 -P 4 -n1 php -n -l >/dev/null
+          find "$module" -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          python3 -I .github/release.py "$TAG" "$GITHUB_SHA" dist
+          sed -n '/^-----BEGIN PUBLIC KEY-----$/,/^-----END PUBLIC KEY-----$/p' "$module/src/ReleaseCenter.php" > dist/WLS-WISECP-public.pem
+          test "$(openssl pkey -pubin -in dist/WLS-WISECP-public.pem -outform DER | sha256sum | cut -d' ' -f1)" = "$PIN"
+
+      - name: Sign the ZIP and the exact manifest bytes
+        working-directory: dist
+        env:
+          SIGNING_KEY: ${{ secrets.WLS_WISECP_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$SIGNING_KEY" ]]; then echo 'Missing WISECP signing secret.' >&2; exit 1; fi
+          key="$SIGNING_KEY"
+          unset SIGNING_KEY
+          trap 'unset key' EXIT
+          test "$(printf '%s\n' "$key" | openssl pkey -pubout -outform DER | sha256sum | cut -d' ' -f1)" = "$PIN"
+          zip="WhiteLabelServices-WISECP-${TAG#v}.zip"
+          openssl dgst -sha256 -sign <(printf '%s\n' "$key") -out "$zip.sig" "$zip"
+          openssl dgst -sha256 -sign <(printf '%s\n' "$key") manifest.json | openssl base64 -A > manifest.json.sig
+
+      - name: Verify the package with the embedded WISECP key
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          zip="WhiteLabelServices-WISECP-${TAG#v}.zip"
+          sha256sum -c "$zip.sha256"
+          openssl dgst -sha256 -verify WLS-WISECP-public.pem -signature "$zip.sig" "$zip"
+          openssl dgst -sha256 -verify WLS-WISECP-public.pem -signature <(openssl base64 -d -A -in manifest.json.sig) manifest.json
+          test "$(jq -r .sha256 manifest.json)" = "$(sha256sum "$zip" | cut -d' ' -f1)"
+
+      - name: Publish only after verifying all six draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          zip="WhiteLabelServices-WISECP-${TAG#v}.zip"
+          notes=$(printf 'WISECP 5.1 · PHP 8.2+\n\nKurulum için **%s** dosyasını indirin. [Kurulum ve güncelleme rehberi](https://github.com/%s/blob/%s/README.md)\n\nZIP SHA-256 \x60%s\x60\n\nECDSA P-256 · SHA-256 \x60%s\x60' "$zip" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$(jq -r .sha256 manifest.json)" "$PIN")
+          id=$(gh api "$repo/releases" --method POST -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+            -f name="WhiteLabelServices for WISECP $TAG" -f body="$notes" -F draft=true -F prerelease=false --jq .id)
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          trap 'echo "::error::Inspect draft $id for $TAG. If still unpublished, remove only the failed draft and retry. Never move a published tag."' ERR
+          expected=$(mktemp)
+          trap 'rm -f "$expected"' EXIT
+          for file in "$zip" "$zip.sig" "$zip.sha256" manifest.json manifest.json.sig WLS-WISECP-public.pem; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -cn --arg name "$file" --arg digest "$digest" '{name:$name,digest:$digest,state:"uploaded"}' >>"$expected"
+            curl -fsS --proto '=https' --max-time 90 --header @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
+              -H 'Content-Type: application/octet-stream' --data-binary "@$file" \
+              "https://uploads.github.com/$repo/releases/$id/assets?name=$file" \
+              | jq -e --arg f "$file" --arg hash "$digest" '.state=="uploaded" and .name==$f and .digest==$hash' >/dev/null
+          done
+          gh api "$repo/releases/$id" | jq -e --slurpfile expected "$expected" --arg tag "$TAG" --arg sha "$GITHUB_SHA" \
+            '.draft and .tag_name==$tag and .target_commitish==$sha and ($expected|length)==6 and
+             ((.assets | map({name,digest,state}) | sort_by(.name)) == ($expected | sort_by(.name)))' >/dev/null
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          refs=$(gh api "$repo/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref==\"refs/tags/$TAG\") | .object.sha")
+          test -z "$refs" || test "$refs" = "$GITHUB_SHA"
+          gh api "$repo/releases/$id" --method PATCH -F draft=false -f make_latest=true --jq .html_url

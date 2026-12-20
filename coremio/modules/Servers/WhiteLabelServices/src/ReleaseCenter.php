@@ -27,6 +27,7 @@ PEM;
     private static function version(): string {return (require __DIR__.'/../config.php')['version'];}
     private static function base(): string {return dirname(self::module(),5).'/.wisecp-releases';}
     private static function package(): ReleasePackage {return new ReleasePackage(self::module(),self::base(),self::PUBLIC_KEY);}
+    private static function feed(): ReleaseFeed {return new ReleaseFeed(self::base(),self::PUBLIC_KEY,self::package());}
     private static function path(string $version): string
     {
         self::valid((bool)preg_match('/^\d+\.\d+\.\d+$/D',$version));
@@ -50,13 +51,16 @@ PEM;
     }
     private static function read(Store $store): array
     {
-        return $store->get('state',[])+['policy'=>'notify','checked'=>0,'verified'=>false,'available'=>'','digest'=>'',
+        $state=$store->get('state',[]);
+        // Never extend existing local-only automatic install consent to network downloads.
+        $state['release_source']??=$state===[]?'github':'local';
+        return $state+['policy'=>'notify','checked'=>0,'verified'=>false,'available'=>'','digest'=>'',
             'result'=>'idle','backups'=>[],'tree'=>'','last_good'=>'','blocked'=>''];
     }
     public static function view(): array
     {
         $state=self::read(new Store('distribution'));
-        return array_intersect_key($state,array_flip(['available','verified','checked','policy','result','backups','digest']))
+        return array_intersect_key($state,array_flip(['available','verified','checked','policy','release_source','result','backups','digest']))
             + ['version'=>self::version(),'checks'=>self::checks(),'revision'=>self::revision($state),
                 'current_backup'=>self::currentBackup($state)];
     }
@@ -73,10 +77,34 @@ PEM;
     }
     private static function check(array &$state): void
     {
+        $previous=$state;
         $state['checked']=time();
         $state['available']=$state['digest']='';
         $state['verified']=false;
         $state['result']='current';
+        if ($state['release_source']==='github') {
+            try {
+                $remote=self::feed()->latest(self::version());
+            } catch (DomainException $e) {
+                // A network outage must never authorize automatic installation of a stale release.
+                if ($e->getMessage()!=='release_unavailable' || !$previous['verified']
+                    || !version_compare($previous['available'],self::version(),'>')) throw $e;
+                $path=self::feed()->path($previous['available']);
+                self::package()->verified($path,$previous['available'],$previous['digest']);
+                $state['available']=$previous['available'];
+                $state['digest']=$previous['digest'];
+                $state['verified']=true;
+                $state['result']='cached';
+                return;
+            }
+            if ($remote) {
+                $state['available']=$remote['version'];
+                $state['digest']=$remote['digest'];
+                $state['verified']=true;
+                $state['result']='ready';
+            }
+            return;
+        }
         $dir=self::base();
         if (!is_dir($dir)) return;
         self::valid(realpath($dir)===$dir && (fileperms($dir)&0077)===0);
@@ -120,7 +148,9 @@ PEM;
             return;
         }
         self::valid($action==='release-backup' && !in_array(false,$checks,true) && !self::currentBackup($state));
-        $backup=$pkg->snapshot(self::path(self::version()),self::version());
+        $zip=self::path(self::version());
+        if (!is_file($zip)) $zip=self::feed()->path(self::version());
+        $backup=$pkg->snapshot($zip,self::version());
         $state['tree']=$backup['digest'];
         self::remember($pkg,$state,$backup);
         $state['result']='backed_up';
@@ -136,7 +166,8 @@ PEM;
             $version=$state['available'];
             self::valid($state['verified'] && version_compare($version,self::version(),'>') && $version===($in['version']??null)
                 && $state['digest']===($in['digest']??null));
-            $files=$pkg->verified(self::path($version),$version,$state['digest']);
+            $path=$state['release_source']==='github'?self::feed()->path($version):self::path($version);
+            $files=$pkg->verified($path,$version,$state['digest']);
         } else {
             $record=$state['backups'][$in['backup']??'']??[];
             self::valid($action==='release-rollback' && $record && ($in['revision']??null)===self::revision($state)
@@ -187,12 +218,20 @@ PEM;
             try {
                 if ($action==='release-policy') {
                     self::valid(in_array($in['policy']??null,['notify','patch','minor'],true));
+                    $source=$in['release_source']??$s['release_source'];
+                    self::valid(in_array($source,['github','local'],true));
+                    if ($s['release_source']!==$source) {
+                        $s['checked']=0;
+                        $s['verified']=false;
+                        $s['available']=$s['digest']='';
+                        $s['release_source']=$source;
+                    }
                     $s['policy']=$in['policy'];
                     $s['result']='saved';
                 } elseif ($action==='scheduled' || $action==='release-check') {
                     if ($action==='scheduled' && $s['checked']>=time()-43200) return [];
                     self::check($s);
-                    if ($action==='scheduled' && $s['verified'] && $s['blocked']!==$s['digest']
+                    if ($action==='scheduled' && $s['result']==='ready' && $s['verified'] && $s['blocked']!==$s['digest']
                         && self::automatic(self::version(),$s['available'],$s['policy'])) {
                         self::apply($s,'release-apply',['installed'=>self::version(),'version'=>$s['available'],'digest'=>$s['digest']]);
                     }
@@ -202,9 +241,10 @@ PEM;
             } catch (Throwable $e) {
                 if ($s['digest']!=='') $s['blocked']=$s['digest'];
                 $s['verified']=false;
-                $s['result']='invalid';
+                $offline=$e instanceof DomainException && $e->getMessage()==='release_unavailable';
+                $s['result']=$offline?'unavailable':'invalid';
                 $store->put('state',$s);
-                throw new DomainException('release_invalid',0,$e);
+                throw new DomainException($offline?'release_unavailable':'release_invalid',0,$e);
             }
         });
     }

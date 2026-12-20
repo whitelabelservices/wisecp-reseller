@@ -138,7 +138,7 @@ final class AdminArea extends \ModuleAdminArea
             $valid=\Validation::verify_csrf_token($_POST['token'] ?? '','wls.'.$id.'.'.$scope);
             AdminGuard::context($_SERVER['REQUEST_METHOD'],$valid,$scope,$_POST["scope"] ?? "",$api->serverId(),$id);
             // Do not hold the WISECP session lock while a background view waits on supplier data.
-            if (in_array($action,['overview-activity','finance-forecast','service-identity','customer-lookup','import-match'],true)
+            if (in_array($action,['overview-activity','finance-forecast','service-identity','customer-lookup','import-match','release-check'],true)
                 && session_status()===PHP_SESSION_ACTIVE) session_write_close();
             $store=new Store($scope);
             try {
@@ -151,7 +151,7 @@ final class AdminArea extends \ModuleAdminArea
             AdminHistory::record($store,$action,$_POST,$failed?'unconfirmed':'success',$result);
             $response=['status'=>'successful','result'=>$result];
         } catch (\Throwable $error) {
-            $code=($error instanceof \DomainException && in_array($error->getMessage(),['account_settings_stale','service_identity','service_busy','analytics_limit','release_invalid','renew_changed','fleet_source','fleet_product_match','fleet_due','fleet_cycle','fleet_local','fleet_duplicate','fleet_changed','fleet_vm','fleet_price','fleet_catalog_missing',
+            $code=($error instanceof \DomainException && in_array($error->getMessage(),['account_settings_stale','service_identity','service_busy','analytics_limit','release_invalid','release_unavailable','renew_changed','fleet_source','fleet_product_match','fleet_due','fleet_cycle','fleet_local','fleet_duplicate','fleet_changed','fleet_vm','fleet_price','fleet_catalog_missing',
                 'fleet_unbind_error','fleet_cancel_error','fleet_busy','fleet_disabled','fleet_unsafe','fleet_unconfirmed'],true))
                 ? $error->getMessage() : match (isset($store)?$action:'') {
                     'product-publish'=>'publish_error',

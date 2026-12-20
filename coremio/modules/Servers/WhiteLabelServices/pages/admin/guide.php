@@ -72,7 +72,7 @@ $guide=match ($tab) {
     'updates'=>[
         $ui('Sürümü nasıl güncellerim?', 'How do I update the module?'),
         $ui('Kurulu sürümü karşılaştırın ve geri dönüş için yedek hazırlayın.', 'Compare the installed version and prepare a rollback copy.'),
-        $ui('İmzalı paket hazır olduğunda sürüm ve dosya doğrulama sonuçlarını kontrol edin.', 'When a signed package is available, check its version and file verification results.'),
+        $ui('GitHub veya yerel paketi seçin. Güncellemeleri denetleyip yeni sürümün imzasını kontrol edin.', 'Select GitHub or a local package. Check for updates and review the signature status.'),
         $ui('Yedeğinizi doğruladıktan sonra yetkili hesapla güncellemeyi onaylayın.', 'Verify your backup before approving the update with an authorized account.'),
         $ui('İşlemden sonra Sistem bölümünden bağlantıyı kontrol edin. Gerekirse doğrulanmış yedeğe dönün.', 'Check the connection under System after installation. Restore a verified backup if necessary.')],
 };

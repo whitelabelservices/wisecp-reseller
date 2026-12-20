@@ -41,8 +41,28 @@ final class Http
             CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_HTTPHEADER=>$headers,CURLOPT_FOLLOWLOCATION=>false,
             CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>$timeout,CURLOPT_SSL_VERIFYPEER=>true,
             CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_PROXY=>'',
-            CURLOPT_RESOLVE=>["$host:$port:".$ips[0]],CURLOPT_USERAGENT=>'WhiteLabelServices-WISECP/1.0.0',
+            CURLOPT_RESOLVE=>["$host:$port:".$ips[0]],CURLOPT_USERAGENT=>'WhiteLabelServices-WISECP/1.0.1',
         ];
+    }
+
+    /** Bounded, anonymous request. The release feed validates any redirect before another request. */
+    public static function github(string $host,string $path,int $limit,int $timeout): array
+    {
+        if (!in_array($host,['api.github.com','github.com','release-assets.githubusercontent.com'],true)
+            || !preg_match('~^/(?!/)[^\x00-\x20#\\\\]*$~D',$path) || $limit<1 || $limit>8388608
+            || $timeout<1 || $timeout>12) throw new RuntimeException('Invalid distribution request.');
+        $options=self::options($host,'GET',[],443,$timeout);
+        $options[CURLOPT_URL].=$path;
+        $body='';
+        $options[CURLOPT_WRITEFUNCTION]=static function($ch,string $chunk) use (&$body,$limit) {
+            // GitHub can include a small HTML body with the redirect, even for a tiny signature.
+            if (strlen($body)+strlen($chunk)>max(8192,$limit)) return 0;
+            $body.=$chunk;
+            return strlen($chunk);
+        };
+        $ch=curl_init();
+        if (!$ch || !curl_setopt_array($ch,$options) || !curl_exec($ch)) throw new RuntimeException('Download unavailable.');
+        return [curl_getinfo($ch,CURLINFO_HTTP_CODE),$body,curl_getinfo($ch,CURLINFO_REDIRECT_URL)];
     }
 
     private static function prepare(object $ch,array $options,string $path,string &$response): void

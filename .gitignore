@@ -2,6 +2,8 @@
 *
 !*/
 !/.gitattributes
+!/.github/release.py
+!/.github/workflows/release.yml
 !/.gitignore
 !/README.md
 !/coremio/modules/Servers/WhiteLabelServices/AdminArea.php
@@ -159,6 +161,7 @@
 !/coremio/modules/Servers/WhiteLabelServices/src/ProxmoxArtifacts.php
 !/coremio/modules/Servers/WhiteLabelServices/src/Quote.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ReleaseCenter.php
+!/coremio/modules/Servers/WhiteLabelServices/src/ReleaseFeed.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ReleasePackage.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ServiceIdentity.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ServiceRegion.php

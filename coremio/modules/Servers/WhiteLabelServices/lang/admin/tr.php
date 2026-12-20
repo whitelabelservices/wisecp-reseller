@@ -430,6 +430,8 @@ return [
     'release-apply'=>'Doğrulanmış güncellemeyi yükle',
     'release-rollback'=>'Önceki sürümü geri yükle',
     'release-policy'=>'Güncelleme tercihini kaydet',
+    'release_source'=>'Güncelleme kaynağı',
+    'release_unavailable'=>'GitHub’a ulaşılamadı. Kurulu sürüm değişmedi. Daha sonra tekrar deneyin veya yerel paket seçin.',
     'release_invalid'=>'Paket veya kurulum denetimleri başarısız oldu. Sayfayı yenileyip sürüm dosyalarını kontrol edin.',
     'audit'=>'Personel işlem geçmişi',
     'staff'=>'Personel no.',

@@ -430,6 +430,8 @@ return [
     'release-apply'=>'Install verified update',
     'release-rollback'=>'Restore previous release',
     'release-policy'=>'Save update policy',
+    'release_source'=>'Update source',
+    'release_unavailable'=>'GitHub is unavailable. The installed version has not changed. Try again later or choose a local package.',
     'release_invalid'=>'The package or installation checks failed. Refresh the page and check the release files.',
     'audit'=>'Staff activity',
     'staff'=>'Staff ID',
