@@ -6,6 +6,7 @@ defined('CORE_FOLDER') or exit;
 
 class ApiClient
 {
+    public const WRONG_LOGIN='Invalid WLS username or password.';
     private array $session=[];
     private array $pendingReads=[];
     private string $host;
@@ -82,6 +83,16 @@ class ApiClient
         return [$status,$out];
     }
 
+    private static function isWrongLogin(mixed $response): bool
+    {
+        if (!is_array($response) || !array_key_exists('error',$response)) return false;
+        $errors=is_array($response['error'])?$response['error']:[$response['error']];
+        foreach ($errors as $error) {
+            if (is_string($error) && strtolower(trim($error))==='wronglogin') return true;
+        }
+        return false;
+    }
+
     private function authenticate(bool $force=false): string
     {
         Http::host($this->host);
@@ -100,11 +111,13 @@ class ApiClient
                 [$code,$res]=$this->exchange('POST','/token',['refresh_token'=>$session['refresh']],'');
                 if ($code!==200) $res=null;
             }
-            if (empty($res['token'])) {
+            if (empty($res['token']) || !is_string($res['token'])) {
                 [$code,$res]=$this->exchange('POST','/login',['username'=>$username,'password'=>$password],'');
             }
-            if ($code!==200 || empty($res['token']) || preg_match('/[\r\n]/',(string)$res['token'])) throw new RuntimeException('WLS authentication failed.',401);
-            $session=['credential'=>$fingerprint,'token'=>$res['token'],'refresh'=>$res['refresh']??$res['refresh_token']??'','until'=>time()+600];
+            if (self::isWrongLogin($res)) throw new RuntimeException(self::WRONG_LOGIN,401);
+            if ($code!==200 || empty($res['token']) || !is_string($res['token']) || trim($res['token'])==='' || preg_match('/[\x00-\x1f\x7f]/',$res['token'])) throw new RuntimeException('WLS authentication failed.',401);
+            $refresh=$res['refresh']??$res['refresh_token']??'';
+            $session=['credential'=>$fingerprint,'token'=>$res['token'],'refresh'=>is_string($refresh)?$refresh:'','until'=>time()+600];
             if ($this->store) $session=$this->pin($session);
             $this->store?->put($key,$session);
             return $this->session=$session;

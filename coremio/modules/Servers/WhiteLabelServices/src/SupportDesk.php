@@ -282,7 +282,15 @@ final class SupportDesk
             $last=$this->store->get($key,[]);
             AdminGuard::ensure(($last['at'] ?? 0)<time()-300);
             $this->store->put($key,['at'=>time()]);
-            $reply=$this->api->request('POST',$path,$payload);
+            try {
+                $reply=$this->api->request('POST',$path,$payload);
+            } catch (Throwable $e) {
+                // Release the duplicate-send guard on explicit client-side rejections (no submission accepted).
+                if (in_array((int)$e->getCode(),[400,401,403,404,422],true)) {
+                    $this->store->delete($key);
+                }
+                throw $e;
+            }
             if ($path==='/tickets') return ['ticket_number'=>self::number($reply)];
             AdminGuard::ensure(!PlanChange::failed($reply) && (in_array('reply_added',(array)($reply['info'] ?? []),true)
                 || ($reply['status'] ?? false)===true || ($reply['success'] ?? false)===true));

@@ -727,7 +727,7 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }
 
-    const errors = new Set(['release_invalid','release_unavailable','quote_error','bind_error','brand_error','receipt_pending','firewall_error','renew_changed','change_error',
+    const errors = new Set(['release_invalid','release_unavailable','quote_error','bind_error','brand_error','receipt_pending','finance_rejected','firewall_error','renew_changed','change_error',
         'publish_error','account_settings_error','account_settings_stale']);
     // Only actions with material consequences ask again. Keep reads, ordinary edits and replies uninterrupted.
     function confirmationFor(action, form, body) {

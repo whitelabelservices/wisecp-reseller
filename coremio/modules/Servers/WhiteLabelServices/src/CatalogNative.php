@@ -123,6 +123,7 @@ final class CatalogNative
                 }
                 $this->claim($id,$item['local_id']);
                 $actual=$this->row($item['local_id']);
+                $specs=$item['specs'] ?? ($previous['specs'] ?? []);
                 $this->store->put("catalog.product.$id",[
                     'category_id'=>(int)$input['category_id'],'base_digest'=>$item['base_digest'],
                     'review'=>!empty($actual['module_data']['wls_review']),'resume_auto'=>$previous['resume_auto'] ?? 1,
@@ -130,6 +131,7 @@ final class CatalogNative
                     'terms'=>['prices'=>$item['prices'],'setup'=>$item['setup']],
                     'option_pricing'=>$previous['option_pricing'] ?? $previous['pricing'] ?? $pricing,
                     'pricing'=>$pricing,'location_id'=>$item['location_id'],'series_id'=>$item['series_id'],
+                    'specs'=>$specs,'specs_digest'=>CatalogPortal::specsDigest($specs),
                 ]);
             }
             unset($item);
@@ -168,9 +170,8 @@ final class CatalogNative
             $row = $actual[$id] ?? [];
             $cid = array_key_first($option['pricing']);
             $price = $row['pricing'][$cid] ?? [];
-            $term = [(int)($row['period_time'] ?? 0),$row['period'] ?? ''];
-            $symbol = array_search($term,Catalog::TERMS,true);
-            $cycle = $term[1] === 'none' ? 'onetime' : (self::CYCLES[$symbol][0] ?? '');
+            $symbol = PlanChange::cycle(['period_time'=>$row['period_time'] ?? 0,'period'=>$row['period'] ?? '']);
+            $cycle = ($row['period'] ?? '') === 'none' ? 'onetime' : (self::CYCLES[$symbol][0] ?? '');
             if ($cycle !== $option['cycle'] || !empty($row['hidden']) || empty($price['enabled'])
                 || bccomp(CatalogPricing::decimal($price['amount'] ?? ''),$option['pricing'][$cid]['amount'],8)) {
                 throw new DomainException('Stored add-on period or amount differs from the preview.');
@@ -366,6 +367,38 @@ final class CatalogNative
             'currency'=>$saved['pricing']['currency'],'terms'=>$terms];
     }
 
+    /** Sync parsed hardware/traffic specs without touching prices, options, visibility, or custom copy. */
+    public function syncSpecs(int $id,array $saved,array $specs,bool $updateFeatures=true): array
+    {
+        return $this->index->locked('catalog',fn()=>\WDB::transaction(function() use ($id,$saved,$specs,$updateFeatures) {
+            $local=Catalog::id($saved['local_id'] ?? null);
+            AdminGuard::ensure($this->previous($id)===$saved && ($this->index->get("owner.$id")['local_id'] ?? null)===$local);
+            $diff=CatalogPortal::specDiff($saved['specs'] ?? [],$specs);
+            $updatedLangs=0;
+            if ($updateFeatures && $specs) {
+                $pdo=\WDB::PDO()->pdo;
+                $table=\WDB::getPrefix().'products_lang';
+                $q=$pdo->prepare("SELECT id,lang,features FROM $table WHERE owner_id=?");
+                AdminGuard::ensure($q->execute([$local]));
+                $upd=$pdo->prepare("UPDATE $table SET features=? WHERE id=? AND owner_id=?");
+                foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $langRow) {
+                    $before=(string)($langRow['features'] ?? '');
+                    $after=CatalogPortal::mergeFeatures($before,$specs,(string)($langRow['lang'] ?? 'en'));
+                    if ($after!==$before) {
+                        AdminGuard::ensure($upd->execute([$after,(int)$langRow['id'],$local]));
+                        ++$updatedLangs;
+                    }
+                }
+            }
+            $saved['specs']=$specs;
+            $saved['specs_digest']=CatalogPortal::specsDigest($specs);
+            $saved['specs_updated_at']=gmdate('c');
+            $this->store->put("catalog.product.$id",$saved);
+            $this->store->delete("spec-drift.$id");
+            return ['diff'=>$diff,'updated_langs'=>$updatedLangs];
+        }));
+    }
+
     /** All supplier reads happen before taking the provider lock. Verify both native
      * links and original prices again inside the transaction that changes the catalog. */
     public function maintain(int $id,array $saved,string $mode,array $offer=[],?CatalogPricing $pricing=null,?array $settings=null): void
@@ -503,7 +536,7 @@ final class CatalogNative
         $prices = $setup = [];
         foreach ($rows as $row) {
             if ((int)$row['cid'] !== $cid) continue;
-            $cycle = array_search([(int)$row['time'],$row['period']],Catalog::TERMS,true);
+            $cycle = PlanChange::cycle($row);
             if (!$cycle || isset($prices[$cycle])) throw new DomainException('Ambiguous local prices.');
             $amount=CatalogPricing::decimal($row['amount']);
             $fee=CatalogPricing::decimal($row['setup'] ?? 0);
@@ -524,7 +557,7 @@ final class CatalogNative
         $local = $item['local_id'];
         $existing = [];
         foreach (\Products::get_prices('periodicals','products',$local) as $row) {
-            $cycle = array_search([(int)$row['time'],$row['period']],Catalog::TERMS,true);
+            $cycle = PlanChange::cycle($row);
             if ($cycle && isset($item['prices'][$cycle]) && (int)$row['cid'] === $cid) {
                 $existing[$cycle] = (int)$row['id'];
             } elseif ($new && !\Products::set_price($row['id'],['status'=>0])) {

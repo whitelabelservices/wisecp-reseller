@@ -436,7 +436,7 @@ final class AdminData
             [$location,$sourceType]=ServiceRegion::report($remote,$local['options'],$states["state.$id"] ?? []);
             $rows[]=['local_id'=>$id,'local_invoice'=>$last[0]['id'] ?? null,'product'=>self::planName($remote['name'] ?? ''),'location'=>$location,
                 'currency'=>$currency,'mrr'=>$revenue,'cost'=>$cost,'profit'=>$profit,
-                'cost_currency'=>$source,'fx_rate'=>$rate,'fx_checked'=>$source && $source!==$currency ? $checked : null,
+                'cost_currency'=>$currency!=='' ? $currency : $source,'source_currency'=>$source,'fx_rate'=>$rate,'fx_checked'=>$source && $source!==$currency ? $checked : null,
                 'margin'=>$revenue!==null ? AdminReport::margin($revenue,$cost) : null,
                 'commission'=>$revenue!==null && isset($policy['commission']) ? round($revenue*$policy['commission']/100,2) : null,'location_source'=>$sourceType];
         }
@@ -634,6 +634,8 @@ final class AdminData
                     $meta['local_name']=self::planName(($meta['local_name'] ?? '') ?: ($planNames[$providerId] ?? '')) ?: 'Cloud Server';
                     $meta['outcome']=!empty($product['module_data']['wls_review']) ? 'review'
                         : (($product['status'] ?? '')==='active' && ($product['visibility'] ?? '')==='visible' ? 'published':'draft');
+                    $meta['specs_baseline']=isset($map['specs']) && is_array($map['specs']);
+                    $meta['spec_diff']=$meta['specs_baseline'] ? CatalogPortal::specDiff($map['specs'],$meta['specs']) : [];
                 }
                 unset($meta);
                 $pricing_policy=(new CatalogPolicy($this->api,$this->store))->read();

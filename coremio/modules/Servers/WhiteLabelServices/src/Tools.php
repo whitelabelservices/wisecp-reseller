@@ -401,7 +401,7 @@ trait Tools
         try { $ctx=$this->wlsContext(); $v=$ctx->vm; } catch (\Throwable) { if ($this->wlsIsPool()) return []; $v=[]; }
         $status = in_array($v['status'] ?? '',['running','stopped','suspended'],true) ? $v['status'] : 'unknown';
         $number=static fn($value)=>is_numeric($value) && $value>=0 ? (float)$value : null;
-        $ip=$v['ipv4'] ?? $v['ipv6'] ?? '';
+        $ip=($v['ipv4'] ?? '') ?: ($v['ipv6'] ?? '');
         return [
             'server_info'=>[
                 'status'=>$this->vm_status_item($status,['badge_color'=>match($status) {
@@ -552,7 +552,12 @@ trait Tools
                 ToolContext::check(($parts['scheme'] ?? '')==='wss' && !empty($parts['host'])
                     && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['fragment'])
                     && !preg_match('/[\s\\\\]/',$url) && !empty($session['password']));
-                ToolContext::check(ClientView::host($parts['host'])!=='');
+                $consoleHost=strtolower(rtrim(trim($parts['host']),'.'));
+                ToolContext::check(strlen($consoleHost)<=253 && str_contains($consoleHost,'.')
+                    && filter_var($consoleHost,FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)
+                    && !filter_var($consoleHost,FILTER_VALIDATE_IP)
+                    && !preg_match('/(?:whitelabelservices|whitelabel|dchost|proxmox|hostbill)/i',$consoleHost)
+                    && !preg_match('/\.(?:local|internal|lan|localhost|arpa)$/D',$consoleHost));
                 if (!headers_sent()) header('Cache-Control: private, no-store, max-age=0');
                 return ['status'=>'successful','url'=>$url,'password'=>$session['password']];
             }
@@ -560,9 +565,6 @@ trait Tools
             $noteProof=$tool==='snapshots' && $action==='create' && $method==='pve'
                 ? ClientView::snapshotProof($body['name'],$body['description']??null) : '';
             $claim=$journal->claim($state['revision'],$tool,$action,(int)($this->tool_actor_id ?: $this->admin['id']),$noteProof);
-            // A supplied name becomes visible only on an exact match with fresh provider data.
-            if ($tool==='hostname-change') $c->store->put('name.'.$c->key,ClientView::host($data['hostname']??''));
-            if ($tool==='reverse-dns') $c->store->put('ptr.'.hash('sha256',$c->key.'|'.$data['ip']),ClientView::host($data['hostname']??''));
             $pve=$method==='pve';
             $r=$pve ? $c->pve->mutate($path,$action,$body) : $c->api->request($method,$path,$body);
             $task=$r['task_id'] ?? $r['taskid'] ?? $r['task']['id'] ?? $r['task'] ?? '';
@@ -587,6 +589,8 @@ trait Tools
                 if (!$c->pool) ToolContext::check($this->save_login_password($body['new_password']));
             }
             $journal->finish($claim,'success');
+            if ($tool==='hostname-change' && ($savedHost=ClientView::host($data['hostname']??''))!=='') $c->store->put('name.'.$c->key,$savedHost);
+            if ($tool==='reverse-dns' && ($savedPtr=ClientView::host($data['hostname']??''))!=='') $c->store->put('ptr.'.hash('sha256',$c->key.'|'.$data['ip']),$savedPtr);
             if (!$c->pool && $tool==='hostname-change') parent::after_tool_action($tool,$action,$data);
             return $this->wlsReceipt('success');
         } catch (ToolOutcomeUnknown) {

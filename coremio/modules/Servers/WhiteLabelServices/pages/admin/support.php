@@ -47,7 +47,7 @@ $feedText=static function(mixed $raw) use ($tr): string {
     $text=preg_replace([
         '~-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)~is',
         '~\b(?:bearer|basic)\h+[a-z0-9+/_.=-]{6,}~i',
-        '~\b(?:pass(?:word|wd)?|pwd|parola(?:n[ıi]z)?|şifre(?:niz)?|sifre|api[ _-]?(?:key|anahtarı)|(?:(?:access|refresh|auth|api)[ _-]?)?token|authorization|cookie|(?:client[ _-]?)?secret)\b\h*(?:[:=]|\bis\b)\s*[^\n]+~iu',
+        '~\b(?:pass(?:word|wd)?|pwd|parola(?:m|m[ıiİI]z|s[ıiİI]|n[ıiİI]z)?|[şs][ıiİI]fre(?:m|m[ıiİI]z|s[ıiİI]|n[ıiİI]z)?|ap[ıiİI][ _-]?(?:key|anahtar[ıiİI])|(?:(?:access|refresh|auth|ap[ıiİI])[ _-]?)?token|authorization|cookie|(?:client[ _-]?)?secret|private[ _-]?key)\b\h*(?:[:=]|\bis\b)\s*[^\n]+~iu',
     ],$hidden,$text) ?? '';
     $text=preg_replace('~(?:\b(?:[a-z][\w+.-]*://|www\.|mailto:|data:|javascript:)|(?<!:)//|\b(?:[\w-]+\.)+[a-z]{2,}[/?])[^\s<>"\']+~iu','',$text) ?? '';
     return trim(preg_replace('~\n{3,}~',"\n\n",$text) ?? '');

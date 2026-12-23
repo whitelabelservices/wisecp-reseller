@@ -118,7 +118,8 @@ final class AdminBilling
             if (($bill['status'] ?? '')!=='paid') return $row;
             $key="renew.$id.$target";
             $review=$this->store->get('review.'.$key,[]);
-            $extension=$this->store->get("extended.$id.$target",[]);
+            $day=AdminReport::date($end);
+            $extension=$this->store->get("extended.$id.$day") ?? $this->store->get("extended.$id.$target",[]);
             $row['reason']='renew_unavailable';
             $remote=$this->remote($sid);
             $row['due']=AdminReport::date($remote['next_due'] ?? null);
@@ -135,7 +136,7 @@ final class AdminBilling
                 !$this->renewable($id,$service,$remote)=>'renew_inactive',
                 !$row['term'],$row['term']!==$row['paid_term'],$row['term']!==$row['remote_term'],
                     (bool)$this->store->entries("cycle.$id.",1)=>'renew_term_mismatch',
-                !empty($event['period_open']),!$extension,strtotime($extension['new'] ?? '')!==$target,
+                !empty($event['period_open']),!$extension,AdminReport::date($extension['new'] ?? '')!==$day,
                     !AdminReport::date($service['duedate'] ?? null),strtotime($service['duedate'])<$target=>'renew_extension',
                 !$row['due']=>'renew_unavailable',
                 $row['due']>=date('Y-m-d',$target)=>'renew_covered',

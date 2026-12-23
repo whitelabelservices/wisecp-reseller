@@ -155,14 +155,20 @@ trait Billing
             return $row;
         } catch (Throwable $e) {
             // Ordinary invoice reminders are cleared when paid. A price discrepancy must survive that cleanup.
-            if ($order!==null) $this->review('order.cost.'.$order['local_id'],$order['local_id'],
+            // Do not persist a permanent cost mismatch on transient HTTP/network/lock errors.
+            $code=(int)$e->getCode();
+            $transient=in_array($code,[401,429,500,502,503,504],true)
+                || (!$e instanceof \DomainException && (str_contains($e->getMessage(),'connection failed')
+                    || str_contains($e->getMessage(),'DNS lookup failed')
+                    || str_contains($e->getMessage(),'operation in progress')));
+            if ($order!==null && !$transient) $this->review('order.cost.'.$order['local_id'],$order['local_id'],
                 'Reconcile the original WLS order quote and invoice.',$id);
             throw $e;
         }
     }
 
     public function payInvoice(string $id,float|string $expectedAmount,string $expectedCurrency,bool $automatic=false,
-        string $remote='',?callable $approval=null,?array $order=null): array
+        string $remote='',?callable $approval=null,?array $order=null,int $localId=0): array
     {
         $bill=$this->invoice($id,$order);
         if (strtolower($bill['status']??'')==='paid') {
@@ -173,7 +179,7 @@ trait Billing
         $cents=self::amount($bill['balance']??$bill['remaining']??$bill['total']??'');
         if (strtolower($bill['status']??'')!=='unpaid' || !$cents || $cents!==self::amount($expectedAmount)
             || $currency!==$expectedCurrency ||
-            (!isset($bill['balance']) && !isset($bill['remaining']) && !empty((float)($bill['credit']??0))))
+            (!isset($bill['balance']) && !isset($bill['remaining']) && self::amount($bill['credit']??0)!==0))
             throw new RuntimeException('Review current WLS invoice total and currency.');
         foreach (['remaining','balance'] as $field) {
             if (array_key_exists($field,$bill) && self::amount($bill[$field])!==$cents)
@@ -200,7 +206,7 @@ trait Billing
             throw new RuntimeException('Verify WLS balance and currency.');
         if ($approval) $approval();
         if ($automatic) $this->pinCreditCurrency($cap,$currency);
-        $this->once("credit.$id",0,[$currency,$cents],function() use ($id,$cents) {
+        $this->once("credit.$id",$localId,[$currency,$cents],function() use ($id,$cents) {
             $this->api->request('POST',"/invoice/$id/credit",['amount'=>number_format($cents/100,2,'.','')]);
             return ['submitted'=>true];
         });
@@ -225,11 +231,18 @@ trait Billing
                         || ($account->fields()['credit_currency']??null)!==($this->api->fields()['credit_currency']??null))
                         throw new RuntimeException('WLS credit settings changed.');
                 };
-                $this->payInvoice($id,(string)($bill['balance']??$bill['remaining']??$bill['total']??''),self::billingCurrency($bill),true,$remote,$approveCredit,$order);
+                $this->payInvoice($id,(string)($bill['balance']??$bill['remaining']??$bill['total']??''),self::billingCurrency($bill),true,$remote,$approveCredit,$order,$local);
                 return;
             }
-        } catch (Throwable) {}
+        } catch (Throwable $error) {
+            if ((int)$error->getCode()===429) throw $error;
+        }
         if ($order!==null && $this->store->get("review.order.cost.$local")) return;
+        $creditOp=$this->claims->get('op.'.$this->api->providerKey().".credit.$id");
+        if ($creditOp) {
+            $this->review("credit.$id",$local,'Credit submission requires reconciliation. Do not pay manually.',$id);
+            return;
+        }
         $this->review("invoice.$id",$local,'Check provider invoice and pay manually.',$id);
     }
 
@@ -274,8 +287,9 @@ trait Billing
                 || !AdminReport::date($current['duedate']??null) || strtotime($target)>strtotime($current['duedate']))
                 throw new RuntimeException('WLS renewal authorization changed.');
             $due=AdminReport::date($svc['next_due']??null);
-            if (!$due) throw new RuntimeException('Verify WLS renewal date.');
-            if (!$credit && $due>=substr($target,0,10)) return false;
+            $targetDate=AdminReport::date($target);
+            if (!$due || !$targetDate) throw new RuntimeException('Verify WLS renewal date.');
+            if (!$credit && $due>=$targetDate) return false;
             if (!$term || $currentTerm!==$term || PlanChange::cycle($current)!==$term
                 || $this->store->entries("cycle.$local.",1))
                 throw new RuntimeException('WLS billing period changed.');
@@ -301,7 +315,7 @@ trait Billing
         });
         $stamp=strtotime($target);
         $this->store->put("verify-renewal.$local.$stamp",['local_id'=>$local,'remote'=>$remote,'target'=>$stamp,
-            'started'=>time(),'next'=>time()+120]);
+            'due'=>AdminReport::date($target) ?? date('Y-m-d',$stamp),'started'=>time(),'next'=>time()+120]);
         $this->settle($local,$remote,$r['invoice'],$confirm);
         $this->store->delete("review.$key");
         return true;

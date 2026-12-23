@@ -23,7 +23,7 @@ final class CatalogPricing
         $tax = self::decimal($in['tax'] ?? 0);
         $commission = self::decimal($in['commission'] ?? 0);
         if (bccomp($commission, '100', 8) >= 0) throw new DomainException('Invalid commission.');
-        $margin = bcdiv(bcmul($markup, '100', 8), bcadd('100', $markup, 8), 2);
+        $margin = bcadd(bcdiv(bcmul($markup, '100', 8), bcadd('100', $markup, 8), 8), '0.005', 2);
         $this->details = compact('currency','rate','markup','tax','commission','margin') + [
             'source_currency'=>$source, 'date'=>gmdate('c'), 'round99'=>!empty($in['round99']),
         ];
@@ -107,7 +107,10 @@ final class CatalogPricing
         $amount = bcadd($value, '0.005', 2);
         if (bccomp($value, '0', 16) && !bccomp($amount, '0', 2)) throw new DomainException('Price rounds to zero.');
         if ($round && $p['round99'] && bccomp($amount, '0', 2)) {
-            $amount = bcadd(bcadd($amount, '0', 0), '0.99', 2);
+            $whole = bcadd($amount, '0', 0);
+            if (bccomp($amount, $whole, 2) > 0) {
+                $amount = bcadd($whole, '0.99', 2);
+            }
         }
         return $amount;
     }

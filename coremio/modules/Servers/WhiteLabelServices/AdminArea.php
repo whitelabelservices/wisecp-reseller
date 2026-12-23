@@ -144,7 +144,8 @@ final class AdminArea extends \ModuleAdminArea
             try {
                 $result=(new AdminActions($api,$store))->run($action,$_POST);
             } catch (\Throwable $error) {
-                AdminHistory::record($store,$action,$_POST,'unconfirmed');
+                $historyStatus=($error instanceof \DomainException) ? 'rejected' : 'unconfirmed';
+                AdminHistory::record($store,$action,$_POST,$historyStatus);
                 throw $error;
             }
             $failed=$action==='test' && in_array('failed',$result['deliveries'] ?? [],true);
@@ -157,8 +158,8 @@ final class AdminArea extends \ModuleAdminArea
                     'product-publish'=>'publish_error',
                     'settings-helpdesk','settings-renewal','settings-billing'=>'account_settings_error',
                     'change-check'=>'change_error','quote'=>'quote_error',
-                    'bind','bind-preview'=>'bind_error','brand'=>'brand_error','deposit','pay','renew'=>'receipt_pending',
-                    'addrule','delrule','attach','detach','reapply','protect'=>'firewall_error',default=>'error',
+                    'bind','bind-preview'=>'bind_error','brand'=>'brand_error','deposit','pay','renew'=>$error instanceof \DomainException ? 'finance_rejected' : 'receipt_pending',
+                    'create','rename','delete','addrule','delrule','attach','detach','reapply','protect'=>'firewall_error',default=>'error',
                 };
             $response=['status'=>'error','code'=>$code,'message'=>$this->labels()[$code] ?? $this->labels()['error']];
         }

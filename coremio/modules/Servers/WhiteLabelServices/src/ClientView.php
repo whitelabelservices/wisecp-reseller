@@ -6,7 +6,7 @@ defined('CORE_FOLDER') or exit;
 /** Project provider data onto the fields customers can actually use. */
 final class ClientView
 {
-    private const PRIVATE_WORDS='~(?:whitelabelservices|dchost|proxmox|hostbill|(?:^|[^a-z])(?:wls|pve|node|cluster|storage|worker|backend|edge|gateway|hypervisor|dc|srv|host|kvm|nyc|fra|ist)(?:[-_]?[0-9]+|[-_][a-z]+[0-9]*)?(?![a-z])|(?:tr-ist|de-fra|us-nyc)-[0-9]+)~iu';
+    private const PRIVATE_WORDS='~(?:whitelabelservices|white[-_]?label|whmcs|dchost|prox[-_]?mox|host[-_]?bill|vzdump|(?<![a-z])(?:pbs|ceph|zfs|trist[0-9]+|defra[0-9]+|usnyc[0-9]+)(?![a-z])|(?:^|[^a-z])(?:wls|pve|node|cluster|storage|worker|backend|edge|gateway|hypervisor|dc|srv|host|kvm|nyc|fra|ist)(?:[-_]?[0-9]+|[-_][a-z]+[0-9]*)?(?![a-z])|(?:tr-ist|de-fra|us-nyc)-[0-9]+)~iu';
 
     public static function text(mixed $value,string $fallback=''): string
     {
@@ -14,7 +14,7 @@ final class ClientView
         $v=trim(html_entity_decode((string)$value,ENT_QUOTES|ENT_HTML5,'UTF-8'));
         if (in_array($v,['Additional Storage','Extra Storage','SSD Storage','NVMe Storage','Storage'],true)) return $v;
         if ($v==='' || mb_strlen($v)>240 || preg_match(self::PRIVATE_WORDS,$v)!==0
-            || preg_match('~(?:[<>@\\\\\p{C}]|://|(?:^|\s)/|(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*\b|(?:[0-9]+\.){3}[0-9]+)~iu',$v)!==0) return $fallback;
+            || preg_match('~(?:[<>@\\\\\p{C}]|://|:/|(?:^|\s)/|\bUPID:|(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*\b|(?:[0-9]+\.){3}[0-9]+|[0-9a-f]{0,4}::[0-9a-f:]{0,39}|(?:[0-9a-f]{1,4}:){4,}[0-9a-f]{1,4})~iu',$v)!==0) return $fallback;
         return $v;
     }
 

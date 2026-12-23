@@ -116,8 +116,8 @@ final class ToolJournal
         $tool=$row['tool'] ?? '';
         $action=$row['action'] ?? '';
         if (!is_string($tool) || ($row['status'] ?? '')!=='unknown' || empty($p['expired'])
-            || isset($p['credential']) || !is_int($p['since'] ?? null)
-            || time()-$p['since']<=(empty($p['task'])?120:86400)) return false;
+            || isset($p['credential']) || !is_int($p['since'] ?? null)) return false;
+        if (empty($p['terminal_review']) && time()-$p['since']<=(empty($p['task'])?120:86400)) return false;
         if (isset(ToolContext::POWER[$tool])) {
             return $action==='execute' && (($p['task'] ?? null)!=='' || ($p['pve'] ?? null)!==false);
         }
@@ -232,11 +232,21 @@ final class ToolJournal
         $c->store->locked($c->key,function() use ($revision,$status,$task,$pve,$c,$sealed) {
             $state=$this->load();
             if ($state['revision']!==$revision || !isset($state['pending']) || !empty($state['pending']['expired'])) return;
-            if ($state['history'][0]['tool']==='reset-password' && !$c->pool) {
-                if ($status==='pending' && $sealed!=='') $state['pending']['credential']=$sealed;
-                if ($status==='success' && !empty($state['pending']['task'])
-                    && !$this->recordPassword($state['pending']['credential']??'')) $status='unknown';
-                if ($status!=='pending') unset($state['pending']['credential']);
+            if ($state['history'][0]['tool']==='reset-password') {
+                if (!$c->pool) {
+                    if ($status==='pending' && $sealed!=='') $state['pending']['credential']=$sealed;
+                    if ($status==='success' && !empty($state['pending']['task'])
+                        && !$this->recordPassword($state['pending']['credential']??'')) {
+                        $status='unknown';
+                        $state['pending']['expired']=time();
+                        $state['pending']['terminal_review']=true;
+                    }
+                    if ($status!=='pending') unset($state['pending']['credential']);
+                }
+                if ($status==='unknown' && !empty($state['pending']['task'])) {
+                    $state['pending']['expired']=time();
+                    $state['pending']['terminal_review']=true;
+                }
             }
             $state['history'][0]['status']=$status;
             if ($status==='pending' || $status==='unknown') $state['pending']+=compact('task','pve');

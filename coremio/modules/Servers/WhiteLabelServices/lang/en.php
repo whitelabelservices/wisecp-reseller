@@ -8,6 +8,7 @@ return [
     'console_domain'=>'Branded console CNAME (required for console access)','wls_product_id'=>'WLS product ID',
     'wls_promo_code'=>'Promotion code','wls_snapshot_limit'=>'Snapshot limit','wls_backup_limit'=>'Backup limit',
     'wls_disabled_tools'=>'Disabled tools (comma-separated IDs)','unavailable'=>'Check the WLS server and credentials.',
+    'wrong_login'=>'Invalid username or password.',
     'invalid'=>'Check the WLS product and limits.','readonly'=>'Use WhiteLabelServices to link the service.',
     'downgrade'=>'Provider package downgrades are unavailable.',
 ];

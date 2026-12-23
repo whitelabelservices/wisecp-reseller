@@ -8,6 +8,7 @@ return [
     'console_domain'=>'Bayiye ait konsol CNAME adresi (konsol için zorunlu)','wls_product_id'=>'WLS ürün ID',
     'wls_promo_code'=>'Promosyon kodu','wls_snapshot_limit'=>'Anlık görüntü limiti','wls_backup_limit'=>'Yedek limiti',
     'wls_disabled_tools'=>'Kapalı araçlar (virgülle ayrılmış kodlar)','unavailable'=>'WLS sunucusunu ve giriş bilgilerini kontrol edin.',
+    'wrong_login'=>'Kullanıcı adı veya parola hatalı.',
     'invalid'=>'WLS ürününü ve limitleri kontrol edin.','readonly'=>'Hizmeti WhiteLabelServices panelinden eşleştirin.',
     'downgrade'=>'Sağlayıcı alt pakete geçişi desteklemiyor.',
 ];

@@ -50,6 +50,7 @@
         'pricing-save': pair('Fiyat kuralları kaydedildi','Katalog güncellemelerinde yeni tercihler kullanılacak.','Pricing rules saved','Catalog updates will use the new preferences.'),
         'product-revalidate': pair('Ürün doğrulandı','Ürünün kurulum durumunu katalogdan kontrol edebilirsiniz.','Product verified','Check its setup status in the catalog.'),
         'product-resync': pair('Ürün seçenekleri eşitlendi','Güncellenen seçenekler yeni siparişlerde kullanılacak.','Product options synced','New orders will use the updated options.'),
+        'product-specs-sync': pair('Donanım özellikleri eşitlendi','Özel pazarlama satırları korundu.','Hardware specs synced','Custom marketing lines were preserved.'),
         'product-lock': pair('Otomatik kurulum kilitlendi','Bu ürünün yeni siparişlerinde otomatik kurulum durduruldu.','Automatic setup locked','Automatic setup was paused for new orders of this product.'),
         'product-publish': pair('Ürün yayımlandı','Ürün, kayıtlı WISECP fiyatlarıyla satışa açıldı.','Product published','The product is available at its saved WISECP prices.'),
         import: pair('Katalog işlendi','Ürünlerin son durumunu sonuç listesinden inceleyebilirsiniz.','Catalog processed','See the results list for each product’s status.'),
@@ -73,6 +74,7 @@
     const finance = pair('İşlem sonucu belirsiz','Tekrar denemeden önce faturayı ve hesap hareketlerini kontrol edin.','Transaction unconfirmed','Check the invoice and account history before trying again.');
     const fallback = {
         'account_settings_error': pair('Ayarlar doğrulanamadı','Seçtiğiniz değerleri kontrol edin. Kaydetmeden önce güncel ayarları gözden geçirin.','Settings unconfirmed','Check your selections and review the latest settings before saving again.'),
+        'finance_rejected': pair('İşlem reddedildi','Girilen tutar, para birimi veya ödeme yöntemi doğrulanamadı.','Request rejected','The submitted amount, currency, or payment method could not be validated.'),
         'delivery_error': pair('Test sonucu doğrulanamadı','Kaydedilen kanalları kontrol edin. Tekrar sınarsanız tüm kanallara yeni bir istek gider.','Test unconfirmed','Check the saved channels. A new test will contact all of them again.'),
         'account_settings_stale': pair('Ayarlar değişti','Son ayarları görmek için sayfayı yenileyin.','Settings changed','Refresh the page to see the latest settings.'),
         'brand_error': pair('Marka ayarları kaydedilemedi','Formdaki alanları ve ürün seçimlerini kontrol edin.','Brand settings could not be saved','Review the form fields and selected products.'),

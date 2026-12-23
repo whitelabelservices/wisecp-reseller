@@ -214,7 +214,7 @@ final class ToolResources
         $view=['items'=>$this->artifacts($tool),'quota'=>$c->quota($tool),'extended'=>!$c->native($tool),
             'restore_requires_stop'=>$tool==='server-backups' && $c->restoreRequiresStop(),
             'upgrade_addon'=>$c->quotaUpgrade($tool),
-            'memory_supported'=>!$c->native($tool) && ($c->vm['type']??'')==='qemu' && ($c->vm['status']??'')==='running'];
+            'memory_supported'=>!$c->native($tool) && in_array(strtolower((string)($c->vm['type']??$c->vm['virt']??'')),['qemu','kvm'],true) && ($c->vm['status']??'')==='running'];
         if ($c->pool) {
             // Keep the selected guest's inventory usable even when a sibling denies access.
             try { $view['pool_used']=$this->poolUsage($tool,$versions,$view['items']); }
@@ -360,7 +360,7 @@ final class ToolResources
                     $memory=$d['memory']??'0';
                     $description=$d['description']??'';
                     ToolContext::check(in_array($mode,['snapshot','suspend','stop'],true) && in_array($memory,['0','1'],true)
-                        && ($memory==='0' || (($c->vm['type']??'')==='qemu' && ($c->vm['status']??'')==='running'))
+                        && ($memory==='0' || (in_array(strtolower((string)($c->vm['type']??$c->vm['virt']??'')),['qemu','kvm'],true) && ($c->vm['status']??'')==='running'))
                         && is_string($description) && mb_strlen($description)<=200 && !preg_match('/[\p{C}]/u',$description));
                     return ['pve',$tool,compact('name','mode','memory','description')];
                 }
@@ -375,11 +375,12 @@ final class ToolResources
                 return ['POST',$path.'/'.$id.'/restore',$vm+$token+['artifact'=>$id,'confirm_restore'=>'yes','confirm_name'=>$hostname]];
             case 'backup-schedules':
                 $enabled=$d['enabled'] ?? '0';
-                $days=array_unique(explode(',',$d['days'] ?? ''));
+                $days=array_values(array_unique(array_filter(explode(',',$d['days'] ?? ''),static fn($v)=>$v!=='')));
                 $start=$d['start'] ?? '';
                 $end=$d['end'] ?? '';
                 $timezone=$d['timezone'] ?? '';
                 ToolContext::check(in_array($enabled,['0','1'],true)
+                    && ($enabled==='0' || $days!==[])
                     && !array_diff($days,['mon','tue','wed','thu','fri','sat','sun'])
                     && ctype_digit($start) && ctype_digit($end) && $start<24 && $end<24 && (int)$start!==(int)$end
                     && in_array($timezone,timezone_identifiers_list(),true));

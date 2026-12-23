@@ -20,7 +20,10 @@ class WhiteLabelServices extends \ServerModule
 
     public function test_connect(): bool|array
     {
-        try {if ($this->api?->verify()) return true;} catch (\Throwable) {}
+        try {if ($this->api?->verify()) return true;}
+        catch (RuntimeException $e) {
+            if ($e->getMessage()===ApiClient::WRONG_LOGIN) throw new RuntimeException($this->lang['wrong_login']??$this->lang['unavailable'],401);
+        } catch (\Throwable) {}
         throw new RuntimeException($this->lang['unavailable']);
     }
 

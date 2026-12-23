@@ -196,7 +196,17 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
                             <?php elseif ($row['series']==='flex'): ?><small class="wa-minimum"><?=$t('from_price')?></small><?php endif ?>
                         </td>
                         <td class="wa-place"><span title="<?=$t('loc_'.$loc)?>"><?=$flag($loc,'sm')?><?=$loc==='other'?$t('loc_other'):strtoupper($loc)?></span></td>
-                        <td class="wa-specs"><div class="spec-tags"><?php foreach ($row['specs'] as $spec): ?><span class="spec-tag"><?=$e($spec)?></span><?php endforeach ?></div></td>
+                        <td class="wa-specs"><div class="spec-tags"><?php foreach ($row['specs'] as $spec): ?><span class="spec-tag"><?=$e($spec==='Unlimited'?$t('spec_unlimited'):$spec)?></span><?php endforeach ?></div>
+                        <?php if (!empty($row['spec_diff'])): ?>
+                            <div class="wa-spec-diff" data-spec-diff="<?=$id?>">
+                                <span class="wa-badge" data-tone="warn"><?=$t('spec_changed')?></span>
+                                <?php foreach ($row['spec_diff'] as $specKey=>$delta):
+                                    $oldVal=$delta['old']==='Unlimited'?$t('spec_unlimited'):($delta['old'] ?? '—');
+                                    $newVal=$delta['new']==='Unlimited'?$t('spec_unlimited'):($delta['new'] ?? '—'); ?>
+                                    <small class="wa-warning"><?=$t('spec_'.$specKey)?>: <?=$e($oldVal)?> → <?=$e($newVal)?></small>
+                                <?php endforeach ?>
+                            </div>
+                        <?php endif ?></td>
                         <td class="wa-price wa-cost" data-label="<?=$t('price_cost')?>"><strong><?=$cost!==null && $source ? $catalogAmount(bcadd($cost,'0.005',2)):'—'?></strong>
                             <small><?=$e($source)?><?=$cycle?></small></td>
                         <td class="wa-price" data-label="<?=$t('current_price')?>" data-existing hidden><strong><?=$catalogAmount($row['local_price'] ?? null)?></strong>
@@ -238,6 +248,12 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
                                     </tbody>
                                 </table>
                             </template>
+                            <?php endif ?>
+                            <?php if ($existing && (!empty($row['spec_diff']) || (empty($row['specs_baseline']) && !empty($row['specs'])))): ?>
+                            <button type="button" class="wls-btn wls-btn-secondary" data-sync-specs="<?=$id?>" data-local-id="<?=(int)$row['local_id']?>"
+                                    aria-label="<?=$t(!empty($row['spec_diff'])?'spec_sync':'spec_save_baseline')?> · <?=$e($name)?> · WLS #<?=$id?>">
+                                <?=$t(!empty($row['spec_diff'])?'spec_sync':'spec_save_baseline')?>
+                            </button>
                             <?php endif ?>
                             <button type="button" class="wls-btn <?=$publish?'wls-btn-secondary':'wls-btn-primary'?>" data-row-action <?=$valid?'':'disabled'?>
                                     aria-label="<?=$existing?$ui('Fiyatı güncelle','Update price'):$t('import_one')?> · <?=$e($name)?> · WLS #<?=$id?>">

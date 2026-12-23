@@ -726,4 +726,30 @@
             get('.wa-dialog-actions [data-close-dialog]').hidden = true;
         }
     });
+    all('[data-sync-specs]').forEach(button => {
+        button.addEventListener('click', async () => {
+            if (button.disabled) return;
+            button.disabled = true;
+            const productId = button.dataset.syncSpecs;
+            const localId = button.dataset.localId;
+            try {
+                await request('product-specs-sync', {
+                    rows: [],
+                    values: {
+                        product_id: productId,
+                        local_id: localId,
+                        category_id: panel.dataset.categoryId,
+                        update_features: '1',
+                    }
+                });
+                const diffBox = panel.querySelector('[data-spec-diff="' + productId + '"]');
+                if (diffBox) diffBox.remove();
+                button.textContent = labels.spec_synced || 'OK';
+                root.wlsToast?.show('product-specs-sync', 'success');
+            } catch {
+                button.disabled = false;
+                root.wlsToast?.show('product-specs-sync', 'error');
+            }
+        });
+    });
 })();

@@ -36,11 +36,18 @@ final class Automation
     private static function publicText(string $raw,int $length): string
     {
         $text=trim(html_entity_decode(strip_tags(preg_replace('~<(?:br|/p|/div)\b[^>]*>~i',"\n",$raw)),ENT_QUOTES|ENT_HTML5,'UTF-8'));
-        $probe=rawurldecode($text);
-        $pattern='~(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:[a-z][\w.+-]*://)[^\s/]+:[^\s/]+@'
-            .'|\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{6,}|(?:pass(?:word|wd)?|pwd|parola(?:m|sı)?|şifre(?:m|si)?|sifre(?:m|si)?|'
-            .'api[\s_-]?(?:key|anahtarı)|(?:access|refresh|auth)?[\s_-]?token|authorization|cookie|secret|private[\s_-]?key|'
-            .'contraseña|mot de passe|passwort|пароль|كلمة المرور)\b\s*(?:[:=]|(?:is|ist|es)\s))~iu';
+        $probe=$text;
+        for ($i=0;$i<3;$i++) {
+            $decoded=rawurldecode(html_entity_decode($probe,ENT_QUOTES|ENT_HTML5,'UTF-8'));
+            if ($decoded===$probe) break;
+            $probe=$decoded;
+        }
+        $probe=mb_strtolower(str_replace('İ','i',$probe),'UTF-8');
+        $pattern='~(?:-----begin [a-z ]*private key-----|(?:[a-z][\w.+-]*://)[^\s/]+:[^\s/]+@'
+            .'|\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{6,}'
+            .'|\b(?:pass(?:word|wd)?|pwd|parola(?:m|m[ıi]z|s[ıi]|n[ıi]z)?|[şs][ıi]fre(?:m|m[ıi]z|s[ıi]|n[ıi]z)?|'
+            .'ap[ıi][\s_-]?(?:key|anahtar[ıi])|(?:access|refresh|auth|ap[ıi])?[\s_-]?token|authorization|cookie|(?:client[\s_-]?)?secret|private[\s_-]?key|'
+            .'contraseña|mot de passe|passwort|пароль|كلمة المرور)\b\s*(?:[:=]|(?:is|ist|es)\s+|(?=\S*[\d!@#$%^&*_=-])\S{5,}))~u';
         if ($text==='' || preg_match($pattern,$probe)!==0) throw new RuntimeException('Review sensitive ticket before forwarding.');
         return mb_substr($text,0,$length);
     }
@@ -222,8 +229,9 @@ final class Automation
         }
         $this->store->delete('review.period.'.$job['item']);
         if (!AdminReport::date($due) || !($target=strtotime($due)) || !empty($event['period_open'])) return null;
-        $extension=$this->store->get("extended.$id.$target");
-        if (!$extension || !AdminReport::date($extension['new']??null) || strtotime($extension['new'])!==$target) return null;
+        $day=AdminReport::date($due);
+        $extension=$this->store->get("extended.$id.$day") ?? $this->store->get("extended.$id.$target");
+        if (!$extension || !AdminReport::date($extension['new']??null) || AdminReport::date($extension['new'])!==$day) return null;
         return $due;
     }
 
@@ -254,7 +262,8 @@ final class Automation
             [, $sid]=$billing->service($id);
             if ((string)$sid!==$job['remote']) throw new RuntimeException('Service changed.');
             $due=AdminReport::date($billing->remote($sid)['next_due']??null);
-            if ($due && $due>=date('Y-m-d',$target)) {
+            $expectedDue=is_string($job['due']??null) ? AdminReport::date($job['due']) : date('Y-m-d',$target);
+            if ($due && $expectedDue && $due>=$expectedDue) {
                 $this->store->delete("review.$review");
                 $this->store->delete($key);
                 return;
@@ -272,7 +281,8 @@ final class Automation
         foreach ($this->store->entries('line.',5000) as $key=>$job) {
             if ($job['local_id']!==$id) continue;
             $due=$this->paidPeriod($job);
-            if ($due && strtotime($due)===$target && $this->renewLine($job,$due,true)) {
+            $targetDay=AdminReport::date(date('Y-m-d',$target));
+            if ($due && $targetDay && (strtotime($due)===$target || AdminReport::date($due)===$targetDay) && $this->renewLine($job,$due,true)) {
                 $this->store->delete($key);
                 return true;
             }
@@ -300,20 +310,22 @@ final class Automation
         return $this->store->locked('worker',function(){
             $this->store->put('heartbeat',time());
             $completed=$errors=$this->alertFailures=0;
+            $rateLimited=false;
             $start=microtime(true);
-            $batch=function(string $prefix,callable $fn) use (&$completed,&$errors,$start) {
+            $batch=function(string $prefix,callable $fn) use (&$completed,&$errors,&$rateLimited,$start) {
+                if ($rateLimited || microtime(true)-$start>35) return;
                 $all=$this->store->entries($prefix,5000);
                 $cursor='cursor.'.$prefix;
                 $offset=(int)$this->store->get($cursor,0);
                 if ($offset>=count($all)) $offset=0;
                 foreach (array_slice($all,$offset,20,true) as $key=>$value) {
-                    if (microtime(true)-$start>35) break;
+                    if ($rateLimited || microtime(true)-$start>35) break;
                     ++$offset;
                     try {$fn($key,$value);++$completed;}
                     catch (Throwable $e) {
                         ++$errors;
+                        if ((int)$e->getCode()===429) { $rateLimited=true; break; }
                         $this->lifecycle->review('job.'.hash('sha256',$key),(int)($value['local_id']??0),'Review WLS job '.$prefix.' ('.(int)$e->getCode().')');
-                        if ((int)$e->getCode()===429) break;
                     }
                 }
                 if ($all) $this->store->put($cursor,$offset);
@@ -347,7 +359,7 @@ final class Automation
                 } elseif (time()-$job['created_at']>1800) $this->lifecycle->review($key,$job['local_id'],'Confirm the paid resource at the provider.');
             });
             $batch('forward.',[$this,'processForward']);
-            if (time()-$this->store->get('poll',0)>=300) {
+            if (!$rateLimited && microtime(true)-$start<=35 && time()-$this->store->get('poll',0)>=300) {
                 $this->store->put('poll',time());
                 $batch('support.',fn($k,$v)=>$this->pull((int)substr($k,8)));
                 $batch('binding.',function($key,$link) {
@@ -357,9 +369,16 @@ final class Automation
                 });
                 $alerts=$this->store->get('alerts',[]);
                 foreach (AdminAlerts::events($this->store) as $event=>$text) $this->alert($event,$text);
-                if (in_array('balance',$alerts['events']??[],true)) {
-                    $balance=$this->api->request('GET','/balance')['details']['acc_credit']??null;
-                    if (is_numeric($balance) && $balance<$alerts['threshold']) $this->alert('balance','WLS credit is below the configured threshold.');
+                if (!$rateLimited && in_array('balance',$alerts['events']??[],true) && isset($alerts['threshold']) && is_numeric($alerts['threshold'])) {
+                    try {
+                        $balance=$this->api->request('GET','/balance')['details']['acc_credit']??null;
+                        if (is_numeric($balance) && bccomp((string)$balance,(string)$alerts['threshold'],2)<0) {
+                            $this->alert('balance','WLS credit is below the configured threshold.');
+                        }
+                    } catch (Throwable $e) {
+                        ++$errors;
+                        if ((int)$e->getCode()===429) $rateLimited=true;
+                    }
                 }
                 $batch('review.',function($key,$item){
                     if (str_starts_with($key,'review.invoice.') && !empty($item['invoice_id'])) {
@@ -371,12 +390,16 @@ final class Automation
                         }
                     }
                     $event=match(explode('.',$key)[1]){
-                        'cancel'=>'cancellation','renew','invoice'=>'renewal','upgrade','cycle','resource'=>'upgrade','vm'=>'overdue',default=>null,
+                        'cancel','terminate'=>'cancellation',
+                        'renew','invoice','credit','order','payment','period'=>'renewal',
+                        'upgrade','cycle','resource'=>'upgrade',
+                        'vm','pool','pool-power','resume','job'=>'overdue',
+                        default=>null,
                     };
                     if ($event) $this->alert($event,'WLS #'.$item['local_id'].' • '.$item['message']);
                 });
             }
-            (new CatalogPolicy($this->api,$this->store))->tick($start+35);
+            if (!$rateLimited) (new CatalogPolicy($this->api,$this->store))->tick($start+35);
             $errors+=$this->alertFailures;
             return compact('completed','errors');
         });

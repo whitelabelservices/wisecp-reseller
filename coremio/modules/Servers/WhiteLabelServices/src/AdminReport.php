@@ -388,8 +388,9 @@ final class AdminReport
         foreach ($rows as $row) {
             $code=is_string($row['currency'] ?? null) && preg_match('/^[A-Z]{3}$/D',$row['currency']) ? $row['currency'] : '';
             $totals[$code] ??= ['mrr'=>'0','cost'=>'0','complete'=>0,'losses'=>0,'unknown'=>0];
-            if (!empty($row['fx_checked']) && !empty($row['cost_currency'])) {
-                $totals[$code]['rates'][$row['cost_currency']]=['rate'=>$row['fx_rate'],'checked'=>$row['fx_checked']];
+            $fxSource=$row['source_currency'] ?? $row['cost_currency'] ?? null;
+            if (!empty($row['fx_checked']) && !empty($fxSource)) {
+                $totals[$code]['rates'][$fxSource]=['rate'=>$row['fx_rate'],'checked'=>$row['fx_checked']];
             }
             if (!$code || !is_numeric($row['mrr'] ?? null) || !is_numeric($row['cost'] ?? null)
                 || !is_finite((float)$row['mrr']) || !is_finite((float)$row['cost'])) {

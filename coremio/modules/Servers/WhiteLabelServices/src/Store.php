@@ -115,6 +115,9 @@ class Store
         $q->execute([$lock]);
         if ((int)$q->fetchColumn()!==1) throw new RuntimeException('WLS operation in progress.');
         try {return $callback();}
-        finally {$db->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);}
+        finally {
+            try {$db->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);}
+            catch (\Throwable) {}
+        }
     }
 }

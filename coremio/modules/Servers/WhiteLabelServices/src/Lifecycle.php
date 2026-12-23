@@ -594,7 +594,7 @@ final class Lifecycle
 
     public function terminate(int $id): bool
     {
-        return $this->store->locked("cancellation.$id",function() use ($id){
+        [$request,$link,$remote,$hasOp]=$this->store->locked("cancellation.$id",function() use ($id){
             $s=$this->local($id);
             $request=$this->store->get("cancellation.$id",[]);
             if (!Cancellation::eligible($this->api,$s,$request)) {
@@ -607,31 +607,58 @@ final class Lifecycle
                 $this->reviewEarlyCancel($id);
                 throw new RuntimeException('Confirm WLS VM before termination.');
             }
-            if (!$this->store->get("op.terminate.$id")) {
-                if (!empty($link['pool'])) {
-                    $this->remoteService($remote);
-                    $members=CloudPool::inventory($this->api->request('GET',"/service/$remote/vms"),$remote);
-                    if ($members || !empty($this->store->get("pool.$id",[])['pending'])) {
-                        $this->review("cancel.$id",$id,'Resolve customer VMs in the WLS pool before termination.');
-                        throw new RuntimeException('WLS pool still contains virtual machines.');
-                    }
-                } else $this->inspect($remote,$link['vm_id']);
-                if (!Cancellation::eligible($this->api,$this->local($id),$request) || $link!==$this->link($id))
+            return [$request,$link,$remote,(bool)$this->store->get("op.terminate.$id")];
+        });
+        $validateTerminate=function() use ($id,$request,$link): void {
+            $this->store->locked("cancellation.$id",function() use ($id,$request,$link) {
+                $latest=$this->store->get("cancellation.$id",[]);
+                if ($latest!==$request || !Cancellation::eligible($this->api,$this->local($id),$latest)
+                    || $link!==$this->link($id)
+                    || (!empty($link['pool']) && !empty($this->store->get("pool.$id",[])['pending']))) {
                     throw new RuntimeException('WLS cancellation changed.');
-            }
-            $this->once("terminate.$id",$id,$link+['generation'=>$request['generation']],function() use ($remote,$link){
-                $r=$this->api->request('POST',"/service/$remote/cancel",['id'=>(int)$remote,'immediate'=>true,'reason'=>'Approved WISECP termination']);
-                if (empty($r['info']) && empty($r['success'])) throw new RuntimeException('Unconfirmed WLS cancellation.');
-                return ['accepted'=>true];
+                }
             });
-            $request['status']='sent';
-            $request['sent_at']??=time();
-            $this->store->put("cancellation.$id",$request);
-            $svc=$this->api->request('GET',"/service/$remote")['service']??[];
-            if ((string)($svc['id']??'')!==$remote || !in_array(strtolower($svc['status']??''),['cancelled','canceled','terminated'],true))
-                throw new RuntimeException('WLS cancellation pending confirmation.');
-            $this->retireAccess($id,$link,$request);
-            $this->store->put("cancellation.$id",['status'=>'completed']+$request);
+        };
+        if (!$hasOp) {
+            if (!empty($link['pool'])) {
+                $this->remoteService($remote);
+                $members=CloudPool::inventory($this->api->request('GET',"/service/$remote/vms"),$remote);
+                if ($members || !empty($this->store->get("pool.$id",[])['pending'])) {
+                    $this->review("cancel.$id",$id,'Resolve customer VMs in the WLS pool before termination.');
+                    throw new RuntimeException('WLS pool still contains virtual machines.');
+                }
+            } else $this->inspect($remote,$link['vm_id']);
+            $validateTerminate();
+        }
+        $this->once("terminate.$id",$id,$link+['generation'=>$request['generation']],function() use ($remote){
+            $r=$this->api->request('POST',"/service/$remote/cancel",['id'=>(int)$remote,'immediate'=>true,'reason'=>'Approved WISECP termination']);
+            if (empty($r['info']) && empty($r['success'])) throw new RuntimeException('Unconfirmed WLS cancellation.');
+            return ['accepted'=>true];
+        },$validateTerminate);
+        $this->store->locked("cancellation.$id",function() use ($id,$request) {
+            $current=$this->store->get("cancellation.$id",$request);
+            if (($current['status']??'')==='completed') return;
+            if (!empty($current['revoked']) || ($current['generation']??null)!==($request['generation']??null)) {
+                $this->review("cancel.$id",$id,'Service reopened after remote cancellation. Verify at provider.');
+                throw new RuntimeException('WLS cancellation changed.');
+            }
+            $current['status']='sent';
+            $current['sent_at']??=time();
+            $this->store->put("cancellation.$id",$current);
+        });
+        $svc=$this->api->request('GET',"/service/$remote")['service']??[];
+        if ((string)($svc['id']??'')!==$remote || !in_array(strtolower($svc['status']??''),['cancelled','canceled','terminated'],true))
+            throw new RuntimeException('WLS cancellation pending confirmation.');
+        return $this->store->locked("cancellation.$id",function() use ($id,$link,$request) {
+            $latest=$this->store->get("cancellation.$id",[]);
+            if (($latest['status']??'')==='completed') return true;
+            if (($latest['generation']??null)!==($request['generation']??null)
+                || !empty($latest['revoked']) || ($latest['status']??'')!=='sent') {
+                $this->review("cancel.$id",$id,'Remote cancellation requires manual reconciliation.');
+                throw new RuntimeException('WLS cancellation changed.');
+            }
+            $this->retireAccess($id,$link,$latest);
+            $this->store->put("cancellation.$id",['status'=>'completed']+$latest);
             $this->store->put("terminated.$id",time());
             $this->store->delete("review.cancel.$id");
             return true;

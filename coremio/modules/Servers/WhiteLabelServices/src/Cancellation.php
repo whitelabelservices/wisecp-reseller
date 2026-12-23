@@ -50,7 +50,7 @@ final class Cancellation
     {
         if (empty($row['native'])) return true;
         $query=\WDB::PDO()->pdo->prepare('SELECT id,status FROM '.\WDB::getPrefix()."events
-            WHERE type='operation' AND owner IN ('order','users_products') AND owner_id=?
+            WHERE type='operation' AND owner='users_products' AND owner_id=?
             AND name IN ('cancellation-request','cancelled-product-request') ORDER BY id DESC LIMIT 1");
         $query->execute([$id]);
         $event=$query->fetch(\PDO::FETCH_ASSOC);
@@ -73,7 +73,13 @@ final class Cancellation
         $grace=max(0,(int)($settings[$unit]??0));
         $now=strtotime(DateManager::Now());
         $due=strtotime($row['due']);
-        return $due>0 && strtotime("+$grace $unit",$due)<=$now && strtotime($service['process_exemption_date']??'')<$now;
+        $exemptRaw=trim((string)($service['process_exemption_date']??''));
+        $exemptOk=$exemptRaw==='' || str_starts_with($exemptRaw,'0000-00-00');
+        if (!$exemptOk) {
+            $exemptAt=strtotime($exemptRaw);
+            $exemptOk=$exemptAt!==false && $exemptAt<$now;
+        }
+        return $due>0 && strtotime("+$grace $unit",$due)<=$now && $exemptOk;
     }
 
     /** Requeue only this service's failed native termination after explicit approval. */

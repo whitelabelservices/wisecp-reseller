@@ -6,6 +6,7 @@ defined('CORE_FOLDER') or exit;
 
 final class CatalogPolicy
 {
+    private array $categoryProducts=[];
     public function __construct(private ApiClient $api,private Store $store) {}
 
     public function read(): array
@@ -37,7 +38,7 @@ final class CatalogPolicy
             });
             return [];
         }
-        AdminGuard::ensure(in_array($action,['product-resync','product-revalidate','product-lock','product-publish'],true));
+        AdminGuard::ensure(in_array($action,['product-resync','product-revalidate','product-lock','product-publish','product-specs-sync'],true));
         $publish=$action==='product-publish';
         if ($publish) {
             AdminGuard::ensure(($in['confirm'] ?? '')==='1' && !isset($in['product_ref'])
@@ -53,6 +54,19 @@ final class CatalogPolicy
         $saved=$this->store->get("catalog.product.$id",[]);
         AdminGuard::ensure(($saved['local_id'] ?? null)===AdminGuard::id($in['local_id'] ?? null)
             && ($saved['category_id'] ?? $category)===$category);
+        if ($action==='product-specs-sync') {
+            $catalog=new Catalog($this->api);
+            $plan=$catalog->plan((string)$id)['product'] ?? [];
+            $description=CatalogPortal::text((string)($plan['description'] ?? ''));
+            if ($description==='') {
+                $items=array_column($catalog->products((string)$category),null,'id');
+                $description=CatalogPortal::text((string)($items[$id]['description'] ?? ''));
+            }
+            $specs=CatalogPortal::specs($description);
+            $updateFeatures=self::enabled($in['update_features'] ?? '1');
+            $res=(new CatalogNative($this->api))->syncSpecs($id,$saved,$specs,$updateFeatures);
+            return ['items'=>[['product_id'=>$id,'local_id'=>$saved['local_id'],'status'=>'ok','specs'=>$specs,'diff'=>$res['diff'],'updated_langs'=>$res['updated_langs']]]];
+        }
         if ($publish) {
             AdminGuard::ensure(($saved['category_id'] ?? null)===$category && ($saved['review'] ?? true)===false
                 && !empty($saved['base_digest']) && !empty($saved['terms']['prices']));
@@ -80,7 +94,10 @@ final class CatalogPolicy
                 && (array_column(\Money::getCurrencies(),'code','id')[$saved['cid']] ?? null)===$policy->details['currency']);
         }
         $catalog=new Catalog($this->api);
-        $items=array_column($catalog->products((string)$category),null,'id');
+        if (!isset($this->categoryProducts[$category])) {
+            $this->categoryProducts[$category]=array_column($catalog->products((string)$category),null,'id');
+        }
+        $items=$this->categoryProducts[$category];
         AdminGuard::ensure(isset($items[$id]));
         $plan=$catalog->plan((string)$id)['product'];
         $offer=Catalog::offer($items[$id],$plan,$category,$pricing,$options);
@@ -107,8 +124,10 @@ final class CatalogPolicy
         $count=0;
         $source=null;
         $next=0;
+        $retry=false;
         foreach ($rows as $id=>$saved) {
             if (microtime(true)>=$deadline || $count>=5) { $next=$cursor; break; }
+            $previousCursor=$cursor;
             $cursor=$id;
             ++$count;
             try {
@@ -120,12 +139,13 @@ final class CatalogPolicy
                 AdminGuard::ensure(($saved['category_id']??$category)===$category);
                 $offer=$this->offer($saved,$id,$category,$source);
                 $native->maintain($id,$saved,'identify',$offer);
-            } catch (Throwable) {
+            } catch (Throwable $error) {
+                if ((int)$error->getCode()===429) { $next=$previousCursor; $retry=true; break; }
                 // A stale link or changed price remains unqualified for automatic repricing or import.
                 continue;
             }
         }
-        $this->store->put('catalog.backfill',['cursor'=>$next,'next'=>time()+($next?60:86400)]);
+        $this->store->put('catalog.backfill',['cursor'=>$next,'next'=>time()+($next || $retry?60:86400)]);
     }
 
     /** Resume a daily scan in product-id order. Writes can change Store::entries order. */
@@ -147,6 +167,7 @@ final class CatalogPolicy
             if ($id>$state['last_id']) $rows[$id]=$saved;
         }
         ksort($rows,SORT_NUMERIC);
+        $this->categoryProducts=[];
         $batch=0;
         foreach ($rows as $id=>$saved) {
             if (microtime(true)>=$deadline || $batch>=10) break;
@@ -164,11 +185,16 @@ final class CatalogPolicy
                     $offer=$this->offer($saved,$id,Catalog::id($saved['category_id'] ?? null),$source,$pricing);
                     (new CatalogNative($this->api))->maintain($id,$saved,'reprice',$offer,$pricing,$settings);
                     ++$state['updated'];
+                } elseif (!empty($saved['category_id']) && isset($this->categoryProducts[(int)$saved['category_id']][$id])) {
+                    $liveSpecs=CatalogPortal::specs(CatalogPortal::text((string)($this->categoryProducts[(int)$saved['category_id']][$id]['description'] ?? '')));
+                    $diff=isset($saved['specs']) && is_array($saved['specs']) ? CatalogPortal::specDiff($saved['specs'],$liveSpecs) : [];
+                    if ($diff) $this->store->put("spec-drift.$id",['product_id'=>$id,'local_id'=>$saved['local_id'],'diff'=>$diff,'at'=>time()]);
+                    else $this->store->delete("spec-drift.$id");
                 }
             } catch (Throwable $error) {
+                if ((int)$error->getCode()===429) break;
                 ++$state['review'];
                 if (count($state['review_ids'])<50) $state['review_ids'][]=$id;
-                if ((int)$error->getCode()===429) break;
             }
             ++$state['checked'];
             $state['last_id']=$id;

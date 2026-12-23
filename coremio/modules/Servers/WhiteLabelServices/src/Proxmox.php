@@ -90,7 +90,7 @@ final class Proxmox
         self::check((string)($service['id'] ?? $service['service_id'] ?? '') === $this->serviceId);
         $user = trim((string)($service['username'] ?? ''));
         $pass = (string)($service['password'] ?? '');
-        self::check($user !== '' && $pass !== '' && !str_contains($user,'@pam'));
+        self::check($user !== '' && $pass !== '' && stripos($user,'@pam') === false);
         $ids = [];
         foreach ($vm['interfaces'] ?? [] as $iface) {
             foreach ($iface['ip'] ?? [] as $ip) if (!empty($ip['server_id'])) $ids[] = (int)$ip['server_id'];
@@ -130,11 +130,14 @@ final class Proxmox
     private function consoleHost(): string
     {
         $domain = (string)($this->api->fields()['console_domain'] ?? '');
-        // A browser must never receive the provider worker or a cluster address.
-        self::check($domain === trim($domain) && ClientView::host($domain)!=='');
+        // A browser must never receive the provider worker, origin or a cluster address.
+        self::check($domain === trim($domain) && $domain !== '');
         $domain=Http::host($domain);
         $origin=method_exists($this->api,'server')?strtolower((string)($this->api->server()['name']??'')):'';
-        self::check($domain!==$origin && $domain!==self::WORKER && !in_array($domain,array_column(self::CLUSTERS,0),true));
+        self::check($domain!==$origin && $domain!==self::WORKER
+            && !in_array($domain,array_column(self::CLUSTERS,0),true)
+            && !preg_match('/(?:whitelabelservices|whitelabel|dchost|proxmox|hostbill)/i',$domain)
+            && !preg_match('/\.(?:local|internal|lan|localhost|arpa)$/D',$domain));
         return $domain;
     }
 

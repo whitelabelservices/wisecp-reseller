@@ -183,9 +183,9 @@ $coverage=$charges>0 && $credit>=0 ? min(100,100*((float)$credit/$charges)) : nu
     $lines=[];
     foreach ($detail['items'] ?? [] as $item) {
         $service=in_array(strtolower($item['type'] ?? ''),['service','hosting','upgrade','renewal'],true);
-        $lines[]=['id'=>(int)($item['id'] ?? 0) ?: null,'type'=>ClientView::text($item['type'] ?? '','—'),
+        $lines[]=['id'=>(int)($item['id'] ?? 0) ?: null,'type'=>SupportDesk::displayText($item['type'] ?? '') ?: '—',
             'service_id'=>$service?(int)($item['service_id'] ?? $item['item_id'] ?? 0) ?: null:null,
-            'description'=>ClientView::text($item['description'] ?? '','—'),'qty'=>is_numeric($item['qty'] ?? '')?$item['qty']:null,
+            'description'=>SupportDesk::displayText($item['description'] ?? '') ?: '—','qty'=>is_numeric($item['qty'] ?? '')?$item['qty']:null,
             'total'=>$money($item['linetotal'] ?? $item['amount'] ?? null,$code)];
     } ?>
 <section class="wa-panel wd-sheet wd-detail" id="wa-invoice" tabindex="-1" data-invoice-detail>
@@ -273,7 +273,9 @@ $coverage=$charges>0 && $credit>=0 ? min(100,100*((float)$credit/$charges)) : nu
         </section>
         <?php endforeach ?>
     <?php endif ?>
-    <?php if ($data['analytics']): require __DIR__.'/profit.php'; else: ?>
+    <?php if ($data['analytics'] === null): ?>
+        <p class="wa-warning" role="alert"><?=$ui('Kârlılık verileri şu anda alınamadı. Daha sonra tekrar deneyin.', 'Profitability data is currently unavailable. Please try again later.')?></p>
+    <?php elseif ($data['analytics']): require __DIR__.'/profit.php'; else: ?>
         <p class="wa-muted"><?=$ui('Bağlı bir hizmet için aylık tutarlar oluştuğunda rapor burada görünür.', 'The report appears once a linked service has monthly amounts.')?></p>
     <?php endif ?>
     <?php endif ?>

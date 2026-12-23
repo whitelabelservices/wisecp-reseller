@@ -20,7 +20,10 @@ final class ServiceRegion
             if ($city=self::city($service[$key] ?? '')) return $city;
         }
         foreach (is_array($service['forms'] ?? null) ? $service['forms'] : [] as $form) {
-            if (!is_array($form) || ($form['variable'] ?? '')!=='location') continue;
+            if (!is_array($form)) continue;
+            $rawVar=trim((string)($form['variable'] ?? ''));
+            if ($rawVar==='') $rawVar=trim((string)($form['metadata']['variable'] ?? ''));
+            if (strtolower($rawVar)!=='location') continue;
             $value=$form['value'] ?? '';
             if (!is_scalar($value) || (string)$value==='') continue;
             foreach (is_array($form['items'] ?? null)?$form['items']:[] as $option) {

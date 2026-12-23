@@ -91,6 +91,9 @@ $localEvent=static function(array $service,callable $callback):void {
 \Hook::add('action:service.cancellation_requested',10,static function($s,$urgency,$reasonKey,$reason,$event) use ($localEvent) {
     $localEvent($s,static function($store,$id) use ($event,$reason) {
         $store->locked("cancellation.$id",static function() use ($store,$id,$event,$reason) {
+            $current=$store->get("cancellation.$id",[]);
+            if (isset($current['sent_at']) || in_array($current['status']??'',['sent','completed'],true)
+                || $store->get("op.terminate.$id") || $store->get("terminated.$id")) return;
             $store->put("cancellation.$id",['request_id'=>(int)$event,'native'=>true,'approved'=>false,'status'=>'pending',
                 'revoked'=>false,'reason'=>mb_substr(strip_tags((string)$reason),0,250),'created_at'=>time()]);
         });
@@ -108,10 +111,12 @@ $localEvent=static function(array $service,callable $callback):void {
 });
 \Hook::add('action:service.renewed',10,static function($id,$s,$new,$old) use ($localEvent) {
     if (strtotime((string)$new)<=strtotime((string)$old)) return;
-    $localEvent($s,static function($store,$local) use ($old,$new) {
-        Cancellation::revoke($store,$local);
-        $store->put('extended.'.$local.'.'.strtotime($new),['old'=>$old,'new'=>$new]);
-    });
+        $localEvent($s,static function($store,$local) use ($old,$new) {
+            Cancellation::revoke($store,$local);
+            $day=AdminReport::date($new);
+            if ($day) $store->put('extended.'.$local.'.'.$day,['old'=>$old,'new'=>$new]);
+            $store->put('extended.'.$local.'.'.strtotime($new),['old'=>$old,'new'=>$new]);
+        });
 });
 \Hook::add('action:service.updowngrade.applied',10,static function($change) use ($localEvent) {
     $old=$change['old_service']??[];

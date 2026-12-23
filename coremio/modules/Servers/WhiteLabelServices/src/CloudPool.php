@@ -200,7 +200,7 @@ final class CloudPool
                 'status'=>in_array($r['status']??'',['creating','running','stopped','paused','suspended','pending','rebooting'],true)?$r['status']:'unknown',
                 'has_password'=>self::passwordAvailable($r),
                 'built'=>in_array($r['built']??null,[true,1,'1'],true),
-                'locked'=>!in_array($r['locked']??null,[false,0,'0'],true),'ready'=>Lifecycle::ready($r),
+                'locked'=>!in_array($r['locked']??null,[false,0,'0',''],true),'ready'=>Lifecycle::ready($r),
                 'ip'=>filter_var($ip,FILTER_VALIDATE_IP)?$ip:'','cpu'=>(int)($r['cpus']??$r['cores']??0),
                 'memory'=>(int)($r['memory']??0),'disk'=>(int)($r['disk']??0)];
         }
@@ -225,6 +225,7 @@ final class CloudPool
             else unset($state['names'][$pending['vm_id']]);
             $state['last']=['result'=>'confirmed','at'=>time()]+$pending;
             unset($state['pending']);
+            ++$state['version'];
             $this->store->put($this->key,$state);
             $this->store->delete('review.'.$this->key);
         } elseif (time()-$pending['since']>900) $this->review();
@@ -245,9 +246,7 @@ final class CloudPool
         $rows=$this->rows();
         // Network reads may take longer than the advisory lock timeout. Only journal
         // reconciliation needs a short compare-and-write section on a dashboard GET.
-        if (!$reading) {
-            $state=$this->reconcile($state,$rows);
-        } elseif (!empty($state['pending'])) {
+        if (!empty($state['pending'])) {
             $state=$this->store->locked($this->key,function() use ($state,$rows) {
                 $this->local();
                 self::guard($this->store->get($this->key,['version'=>0])===$state);
@@ -319,9 +318,9 @@ final class CloudPool
             if ($type==='delete') {
                 $row=$rows[$p['vm_id']]??null;
                 self::guard($row && $row['label']===$label && $row['status']==='stopped'
-                    && in_array($row['locked']??null,[false,0,'0'],true));
+                    && in_array($row['locked']??null,[false,0,'0',''],true));
             } else {
-                self::guard($p['vm_id']==='');
+                self::guard($p['vm_id']==='' || !isset($rows[$p['vm_id']]));
                 foreach ($rows as $row) self::guard(strcasecmp($row['label']??'',$label)!==0);
             }
             $this->local();
@@ -364,59 +363,80 @@ final class CloudPool
     {
         self::guard($actor>0 && ($data['target']??null)===(string)$this->localId && ($data['confirm']??null)==='yes'
             && in_array($action,['create','delete','credentials'],true));
-        return $this->store->locked($this->key,function() use ($action,$data,$actor) {
-            [$view,$state,$templates,$rows]=$this->snapshot(true);
-            self::guard(!$view['pending'] && ($data['revision']??null)===$view['revision']);
-            $path=$this->base.'/vms';
-            $id='';
-            if ($action==='create') {
-                $body=$this->creation($data,$view,$templates,$rows);
-                $label=$body['label'];
-                $method='POST';
-            } else {
-                $id=$data['vm_id']??'';
-                self::guard(is_string($id) && ToolContext::identifier($id) && isset($rows[$id]));
-                $path.='/'.$id;
-                $key='tools.'.$this->localId.'.'.hash('sha256',$path);
-                self::guard(empty($this->store->get($key,[])['pending']));
-                $vm=$this->vm($id);
-                if ($action==='credentials') {
-                    $pass=$vm['password']??'';
-                    self::guard($actor===$this->owner && Lifecycle::ready($vm) && self::passwordAvailable($vm)
-                        && preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',(string)($vm['username']??'root')));
-                    return ['status'=>'successful','username'=>(string)($vm['username']??'root'),'password'=>$pass];
-                }
-                $label=$vm['label']??'';
-                self::guard($view['can_delete'] && is_string($label) && $label!=='' && ($data['delete_label']??null)===$this->machineLabel($id,$label,$state)
-                    && ($rows[$id]['label']??null)===$label && ($vm['status']??null)==='stopped'
-                    && ($rows[$id]['status']??null)==='stopped' && in_array($vm['locked']??null,[false,0,'0'],true)
-                    && in_array($vm['built']??null,[true,1,'1'],true));
-                $method='DELETE';
-                $body=['vmid'=>$id];
-            }
+        // Perform read-only remote checks outside the advisory lock so dashboards and polls never stall on 105s calls.
+        [$view,$state,$templates,$rows]=$this->snapshot(true);
+        self::guard(!$view['pending'] && ($data['revision']??null)===$view['revision']);
+        $path=$this->base.'/vms';
+        $id='';
+        if ($action==='create') {
+            $body=$this->creation($data,$view,$templates,$rows);
+            $label=$body['label'];
+            $method='POST';
+        } else {
+            $id=$data['vm_id']??'';
+            self::guard(is_string($id) && ToolContext::identifier($id) && isset($rows[$id]));
+            $path.='/'.$id;
+            $key='tools.'.$this->localId.'.'.hash('sha256',$path);
+            self::guard(empty($this->store->get($key,[])['pending']));
+            $vm=ToolContext::vmDetail($this->api->request('GET',$path),$this->sid,$id);
             $this->local();
-            ++$state['version'];
-            $target=$action==='create' ? ClientView::host($label) : $this->machineLabel($id,$label,$state);
-            $state['pending']=['type'=>$action,'vm_id'=>$id,'label'=>$label,'target'=>$target,'since'=>time(),'actor'=>$actor,
-                'before'=>array_map('strval',array_keys($rows)),'capacity'=>$view['limit']];
-            $this->store->put($this->key,$state);
-            try {
-                $reply=$this->api->request($method,$path,$body);
-                self::guard(!PlanChange::failed($reply) && !empty($reply));
-                $candidate=$reply['vmid']??$reply['vm_id']??$reply['vm']['id']??null;
-                if ($action==='create' && $candidate!==null && ToolContext::identifier($candidate))
-                    $state['pending']['vm_id']=(string)$candidate;
-                $this->store->put($this->key,$state);
-            } catch (Throwable $e) {
-                if (in_array($e->getCode(),[400,401,403,404,422],true)) {
-                    $state['last']=['result'=>'rejected','at'=>time()]+$state['pending'];
-                    unset($state['pending']);
-                    $this->store->put($this->key,$state);
-                    throw new RuntimeException('Check WLS VM operation.',(int)$e->getCode());
-                }
-                try { $this->review(); } finally { throw new ToolOutcomeUnknown(); }
+            if ($action==='credentials') {
+                $pass=$vm['password']??'';
+                self::guard($actor===$this->owner && Lifecycle::ready($vm) && self::passwordAvailable($vm)
+                    && preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',(string)($vm['username']??'root')));
+                return ['status'=>'successful','username'=>(string)($vm['username']??'root'),'password'=>$pass];
             }
-            return ['status'=>'successful','outcome'=>'pending','pending'=>true];
+            $label=$vm['label']??'';
+            self::guard($view['can_delete'] && is_string($label) && $label!=='' && ($data['delete_label']??null)===$this->machineLabel($id,$label,$state)
+                && ($rows[$id]['label']??null)===$label && ($vm['status']??null)==='stopped'
+                && ($rows[$id]['status']??null)==='stopped' && in_array($vm['locked']??null,[false,0,'0',''],true)
+                && in_array($vm['built']??null,[true,1,'1'],true));
+            $method='DELETE';
+            $body=['vmid'=>$id];
+        }
+        $claimed=$this->store->locked($this->key,function() use ($action,$state,$label,$id,$rows,$view,$actor,$path) {
+            $this->local();
+            if ($action==='delete') {
+                $toolKey='tools.'.$this->localId.'.'.hash('sha256',$path);
+                self::guard(empty($this->store->get($toolKey,[])['pending']));
+            }
+            $current=$this->store->get($this->key,['version'=>0]);
+            self::guard(empty($current['pending']) && ($current['version']??0)===$state['version']);
+            ++$current['version'];
+            $target=$action==='create' ? ClientView::host($label) : $this->machineLabel($id,$label,$current);
+            $current['pending']=['type'=>$action,'vm_id'=>$id,'label'=>$label,'target'=>$target,'since'=>time(),'actor'=>$actor,
+                'before'=>array_map('strval',array_keys($rows)),'capacity'=>$view['limit']];
+            $this->store->put($this->key,$current);
+            return $current['pending'];
         });
+        try {
+            $reply=$this->api->request($method,$path,$body);
+            self::guard(!PlanChange::failed($reply) && !empty($reply));
+            $candidate=$reply['vmid']??$reply['vm_id']??$reply['vm']['id']??null;
+            if ($action==='create' && $candidate!==null && ToolContext::identifier($candidate)) {
+                $this->store->locked($this->key,function() use ($claimed,$candidate) {
+                    $current=$this->store->get($this->key,[]);
+                    if (($current['pending']??null)===$claimed) {
+                        $current['pending']['vm_id']=(string)$candidate;
+                        $this->store->put($this->key,$current);
+                    }
+                });
+            }
+        } catch (Throwable $e) {
+            if (in_array($e->getCode(),[400,401,403,404,422],true)) {
+                $this->store->locked($this->key,function() use ($claimed) {
+                    $current=$this->store->get($this->key,[]);
+                    if (($current['pending']??null)===$claimed) {
+                        $current['last']=['result'=>'rejected','at'=>time()]+$claimed;
+                        unset($current['pending']);
+                        ++$current['version'];
+                        $this->store->put($this->key,$current);
+                    }
+                });
+                throw new RuntimeException('Check WLS VM operation.',(int)$e->getCode());
+            }
+            try { $this->review(); } finally { throw new ToolOutcomeUnknown(); }
+        }
+        return ['status'=>'successful','outcome'=>'pending','pending'=>true];
     }
 }

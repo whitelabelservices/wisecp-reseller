@@ -129,11 +129,13 @@ final class FleetPower
         // Write before sending. A process crash, a delayed VM state or a lost HTTP reply must never enable a blind retry.
         $this->store->put($guard,['status'=>'pending','target'=>$desired,'staff'=>$staff,'created_at'=>time(),
             'message'=>'Verify the last power command before taking further action. Do not repeat it.']+$row);
+        $postSent=false;
         try {
             if ($this->local($id)!==$snapshot['local']) {
                 $this->store->delete($guard);
                 return $row+['status'=>'changed'];
             }
+            $postSent=true;
             $result=$this->api->request('POST',"/service/$sid/vms/$vm/$verb",['vmid'=>$vm]);
             if (!$result || PlanChange::failed($result) || (string)($result['service_id'] ?? $sid)!==$sid
                 || (string)($result['vmid'] ?? $vm)!==$vm || (string)($result['vm_id'] ?? $vm)!==$vm
@@ -141,7 +143,13 @@ final class FleetPower
                 return $row+['status'=>'review'];
             }
             return $this->verified(['power'=>$desired]+$row,$snapshot);
-        } catch (\Throwable) {return $row+['status'=>'review'];}
+        } catch (\Throwable $error) {
+            if (!$postSent && in_array((int)$error->getCode(),[400,401,403,404,422],true)) {
+                $this->store->delete($guard);
+                return $row+['status'=>'skipped'];
+            }
+            return $row+['status'=>'review'];
+        }
     }
 
     public function apply(array $ids,array $expected,int $staff): array

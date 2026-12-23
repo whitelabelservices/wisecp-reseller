@@ -20,10 +20,26 @@ final class Http
         return $host;
     }
 
+    private static function validPath(string $path): bool
+    {
+        return preg_match('~^/(?!/)[^\x00-\x20#\\\\\x7f]*$~D',$path)===1
+            && preg_match('~%(?![0-9A-Fa-f]{2})~',$path)!==1
+            && preg_match('~[\\\\\x00-\x1f\x7f]~',rawurldecode($path))!==1
+            && preg_match('~(?:^|/)\.{1,2}(?:/|$)~',rawurldecode(explode('?',$path,2)[0]))!==1;
+    }
+
+    private static function validHeaders(array $headers): bool
+    {
+        foreach ($headers as $header) {
+            if (!is_string($header) || strpbrk($header,"\r\n\0")!==false) return false;
+        }
+        return true;
+    }
+
     public static function send(string $host,string $method,string $path,array $headers=[],?string $body=null,int $port=443,int $timeout=self::READ_TIMEOUT): array
     {
         $host=self::host($host);
-        if (!in_array($port,[443,8006],true) || !preg_match('~^/(?!/)[^\x00-\x20#\\\\]*$~D',$path)
+        if (!in_array($port,[443,8006],true) || !self::validPath($path) || !self::validHeaders($headers)
             || !in_array($method,['POST','PUT','GET','DELETE','PATCH'],true)) throw new RuntimeException('Invalid WLS request.');
         return self::single(self::options($host,$method,$headers,$port,$timeout),$path,$body);
     }
@@ -49,7 +65,7 @@ final class Http
     public static function github(string $host,string $path,int $limit,int $timeout): array
     {
         if (!in_array($host,['api.github.com','github.com','release-assets.githubusercontent.com'],true)
-            || !preg_match('~^/(?!/)[^\x00-\x20#\\\\]*$~D',$path) || $limit<1 || $limit>8388608
+            || !self::validPath($path) || $limit<1 || $limit>8388608
             || $timeout<1 || $timeout>12) throw new RuntimeException('Invalid distribution request.');
         $options=self::options($host,'GET',[],443,$timeout);
         $options[CURLOPT_URL].=$path;
@@ -104,18 +120,13 @@ final class Http
         $results=array_fill(0,count($paths),null);
         $pending=[];
         foreach ($paths as $i=>$path) {
-            if (!is_string($path) || !preg_match('~^/api/[A-Za-z0-9][A-Za-z0-9_./%?=&+:-]*$~D',$path)
-                || preg_match('~%(?![0-9A-Fa-f]{2})~',$path)
-                || preg_match('~[\\\\\x00-\x1f\x7f]~',rawurldecode($path))
-                || preg_match('~(?:^|/)\.{1,2}(?:/|$)~',rawurldecode(explode('?',$path,2)[0]))) {
+            if (!is_string($path) || !str_starts_with($path,'/api/') || !self::validPath($path)) {
                 $results[$i]=new RuntimeException('Invalid WLS read path.');
             } else $pending[$i]=$path;
         }
         if (!$pending) return $results;
         try {
-            foreach ($headers as $header) {
-                if (!is_string($header) || strpbrk($header,"\r\n\0")!==false) throw new RuntimeException('Invalid WLS headers.');
-            }
+            if (!self::validHeaders($headers)) throw new RuntimeException('Invalid WLS headers.');
             $options=self::options(self::host($host),'GET',$headers,443,self::READ_TIMEOUT);
             if (count($pending)>1 && self::canBatch()) {
                 self::parallel($options,$pending,$results);

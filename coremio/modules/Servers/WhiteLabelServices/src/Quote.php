@@ -61,8 +61,9 @@ final class Quote
         $gross=bcadd(bcsub(bcadd($subtotal,$setup,8),$discount,8),$tax,8);
         if (bccomp($gross,'0',8)===0 && bccomp($discount,'0',8)===0)
             $gross=bccomp($renewal,'0',8)>0?$renewal:bcadd($credit,$total??'0',8);
-        $net=bcsub(self::money($gross),self::money($credit),2);
-        if (bccomp($gross,'0',8)<0 || bccomp($net,'0',2)<0 || ($total!==null && bccomp($net,self::money($total),2)!==0))
+        $rawNet=bcsub($gross,$credit,8);
+        $net=self::money($rawNet);
+        if (bccomp($gross,'0',8)<0 || bccomp($rawNet,'0',8)<0 || bccomp($net,'0',2)<0 || ($total!==null && bccomp($net,self::money($total),2)!==0))
             throw new DomainException('Conflicting WLS quote totals.');
 
         return [

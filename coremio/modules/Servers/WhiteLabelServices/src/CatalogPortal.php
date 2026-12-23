@@ -10,7 +10,7 @@ final class CatalogPortal
 {
     private const PREFIX = '(?:DE|US|USA|TR|NYC|Germany|Frankfurt|New\s*York|Türkiye|Turkey|İstanbul|Istanbul)\s*[-–—:|]\s*';
 
-    private static function text(string $html): string
+    public static function text(string $html): string
     {
         $text = preg_replace('~<(?:br\s*/?|/(?:p|li|div|tr|td))\s*>~i',' ',$html);
         $text = html_entity_decode(strip_tags($text),ENT_QUOTES | ENT_HTML5,'UTF-8');
@@ -35,7 +35,7 @@ final class CatalogPortal
 
     private static function location(string $name,string $description): string
     {
-        $description = preg_replace('/(?:Test\s*IP|Looking\s*Glass)\s*:.*/iu','',$description);
+        $description = preg_replace('/(?:Test\s*IP|Looking\s*Glass)\s*:[^|;\r\n]*/iu','',$description);
         $explicit = preg_match('/(?:location|lokasyon)\s*:\s*([^|;]+)/iu',$description,$m);
         foreach ([$name,$explicit ? $m[1] : $description] as $text) {
             if (preg_match('/\b(?:DE|Frankfurt|Germany|Deutschland|Almanya)\b/iu',$text)) return 'de';
@@ -59,10 +59,10 @@ final class CatalogPortal
         };
     }
 
-    private static function specs(string $text): array
+    public static function specs(string $text): array
     {
         $out = [];
-        $n = '(\d+(?:\s*[-–]\s*\d+)?)';
+        $n = '(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)';
         if (preg_match('/(?:v?CPU|cores?)\s*:\s*'.$n.'/iu',$text,$m) ||
             preg_match('/'.$n.'\s*(?:v?CPU|cores?)/iu',$text,$m)) $out['cpu'] = $m[1].' vCPU';
         elseif (stripos($text,'Custom CPU') !== false) $out['cpu'] = 'Custom CPU';
@@ -75,8 +75,86 @@ final class CatalogPortal
             $kind = strtoupper($m[3] ?? '');
             $out['disk'] = trim($m[1].' '.strtoupper($m[2]).' '.($kind==='NVME' ? 'NVMe' : $kind));
         } elseif (stripos($text,'Custom STORAGE') !== false) $out['disk'] = 'Custom Disk';
+        if (preg_match('/(?:Traffic|Bandwidth|Trafik|Bant\s*Gen[ıiİI]şl[ıiİI]ğ[ıiİI]|Quota|Kota)\s*[:=-]?\s*(Unlimited|Unmetered|S[ıiİI]n[ıiİI]rs[ıiİI]z|L[ıiİI]m[ıiİI]ts[ıiİI]z)/iu',$text)
+            || preg_match('/\b(Unlimited|Unmetered|S[ıiİI]n[ıiİI]rs[ıiİI]z|L[ıiİI]m[ıiİI]ts[ıiİI]z)\s*(?:Monthly\s+|Ayl[ıiİI]k\s+)?(?:Traffic|Bandwidth|Trafik)/iu',$text)) {
+            $out['traffic'] = 'Unlimited';
+        } elseif (preg_match('/(?:Traffic|Bandwidth|Trafik|Bant\s*Gen[ıiİI]şl[ıiİI]ğ[ıiİI]|Kota)\s*[:=-]\s*'.$n.'\s*(TB|GB|MB)/iu',$text,$m)
+            || preg_match('/'.$n.'\s*(TB|GB|MB)\s*(?:Monthly\s+|Ayl[ıiİI]k\s+)?(?:Traffic|Bandwidth|Trafik|Kota)/iu',$text,$m)) {
+            $out['traffic'] = str_replace(',','.',$m[1]).' '.strtoupper($m[2]);
+        }
         if (preg_match('/(?:\d+\s*[×x]\s*)?\d+\s*(?:Gbps|Gbit|Mbps|Mbit)/iu',$text,$m)) $out['port'] = $m[0];
         return $out;
+    }
+
+    public static function specsDigest(array $specs): string
+    {
+        $norm=[];
+        foreach (['cpu','ram','disk','traffic','port'] as $key) {
+            if (isset($specs[$key]) && is_string($specs[$key]) && trim($specs[$key])!=='') $norm[$key]=trim($specs[$key]);
+        }
+        ksort($norm);
+        return hash('sha256',json_encode($norm,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+    }
+
+    /** @return array<string,array{old:?string,new:?string}> */
+    public static function specDiff(array $old,array $new): array
+    {
+        $diff=[];
+        foreach (['cpu','ram','disk','traffic','port'] as $key) {
+            $before=isset($old[$key]) && is_string($old[$key]) && trim($old[$key])!=='' ? trim($old[$key]) : null;
+            $after=isset($new[$key]) && is_string($new[$key]) && trim($new[$key])!=='' ? trim($new[$key]) : null;
+            if ($before!==$after) $diff[$key]=['old'=>$before,'new'=>$after];
+        }
+        return $diff;
+    }
+
+    /** Replace only managed hardware/traffic lines in WISECP features text; keep custom marketing lines intact. */
+    public static function mergeFeatures(string $existing,array $specs,string $lang='en'): string
+    {
+        $tr=str_starts_with(strtolower($lang),'tr');
+        $managed=[];
+        foreach (['cpu','ram','disk','traffic','port'] as $key) {
+            $value=trim((string)($specs[$key] ?? ''));
+            if ($value==='') continue;
+            $clean=ClientView::text($value,'');
+            if ($clean==='') continue;
+            $managed[$key]=match ($key) {
+                'traffic'=>($clean==='Unlimited' ? ($tr?'Sınırsız Trafik':'Unlimited Traffic') : $clean.($tr?' Trafik':' Traffic')),
+                'port'=>$clean.($tr?' Hat':' Port'),
+                default=>$clean,
+            };
+        }
+        if (!$managed) return $existing;
+        $patterns=[
+            'cpu'=>'~^(?:\d+(?:\s*[-–]\s*\d+)?\s*(?:v?CPU|cores?)|Custom\s+CPU)$~iu',
+            'ram'=>'~^(?:\d+(?:[.,]\d+)?\s*(?:GB|MB)\s*(?:DDR\d\s*)?RAM|Custom\s+RAM)$~iu',
+            'disk'=>'~^(?:\d+(?:[.,]\d+)?\s*(?:GB|TB)\s*(?:NVMe|SSD|HDD|Disk|Storage)?|Custom\s+Disk)$~iu',
+            'traffic'=>'~^(?:(?:Unlimited|Unmetered|S[ıiİI]n[ıiİI]rs[ıiİI]z|L[ıiİI]m[ıiİI]ts[ıiİI]z)|\d+(?:[.,]\d+)?\s*(?:TB|GB|MB))\s*(?:Monthly\s+|Ayl[ıiİI]k\s+)?(?:Traffic|Bandwidth|Trafik|Kota)$~iu',
+            'port'=>'~^(?:\d+\s*[×x]\s*)?\d+\s*(?:Gbps|Gbit|Mbps|Mbit)(?:\s*(?:Port|Hat|Hız|Speed))?$~iu',
+        ];
+        $lines=preg_split('/\r?\n/',$existing) ?: [];
+        $updated=[];
+        $placed=[];
+        foreach ($lines as $line) {
+            $trimmed=trim($line);
+            if ($trimmed==='') continue;
+            $matchedKey=null;
+            foreach ($patterns as $key=>$regex) {
+                if (preg_match($regex,$trimmed)===1) { $matchedKey=$key; break; }
+            }
+            if ($matchedKey!==null) {
+                if (isset($managed[$matchedKey]) && !isset($placed[$matchedKey])) {
+                    $updated[]=$managed[$matchedKey];
+                    $placed[$matchedKey]=true;
+                }
+                continue;
+            }
+            $updated[]=$trimmed;
+        }
+        foreach ($managed as $key=>$line) {
+            if (!isset($placed[$key])) $updated[]=$line;
+        }
+        return implode("\n",$updated);
     }
 
     private static function cost(array $product,?string $source): array
@@ -141,9 +219,9 @@ final class CatalogPortal
                     // Keep an incomplete draft available for review, never offer to publish it.
                 }
             }
-            $term = Catalog::TERMS[$out[$id]['cycle']] ?? null;
+            $targetCycle = $out[$id]['cycle'];
             foreach ($rows as $row) {
-                if ((int)$row['cid'] !== $cid || [(int)$row['time'],$row['period']] !== $term) continue;
+                if ((int)$row['cid'] !== $cid || PlanChange::cycle($row) !== $targetCycle) continue;
                 if ($out[$id]['local_price'] !== null) {
                     $out[$id]['local_price'] = null;
                     break;
@@ -212,6 +290,7 @@ final class CatalogPortal
         $hidden = self::flag($input['hidden'] ?? true) || $item['warnings'];
         return $item + compact('location','series','group','hidden') + [
             'group_mode'=>(string)$mode,'group_key'=>(string)$key,'group_id'=>$groupId,
+            'specs'=>self::specs($description),
         ];
     }
 

@@ -23,7 +23,7 @@ final class AdminActions
     public static function tab(string $action): string
     {
         return match($action) {
-            'preview','import','pricing-save','product-revalidate','product-resync','product-lock','product-publish'=>'catalog',
+            'preview','import','pricing-save','product-revalidate','product-resync','product-lock','product-publish','product-specs-sync'=>'catalog',
             'overview-activity'=>'overview',
             'release-check','release-apply','release-rollback','release-backup','release-delete','release-policy'=>'updates',
             'review-ack'=>'system',
@@ -182,7 +182,7 @@ final class AdminActions
             return (new AccountSettings($this->api,$this->store))->save(substr($action,9),$in);
         }
         if ($tab==='support' && $action!=='forward') return (new SupportDesk($this->api,$this->store))->run($action,$in);
-        if (in_array($action,['pricing-save','product-revalidate','product-resync','product-lock','product-publish'],true)) {
+        if (in_array($action,['pricing-save','product-revalidate','product-resync','product-lock','product-publish','product-specs-sync'],true)) {
             return (new CatalogPolicy($this->api,$this->store))->run($action,$in);
         }
         if ($tab==='catalog') return $this->catalog($action,$in);
@@ -436,7 +436,8 @@ final class AdminActions
                 $this->store->put($key,['status'=>'pending','at'=>time()]);
             });
             $result=$this->api->request('POST','/addfunds',['amount'=>$amount/100,'gateway'=>$gateway]);
-            $id=AdminGuard::id($result['invoice_id'] ?? null);
+            try { $id=AdminGuard::id($result['invoice_id'] ?? null); }
+            catch (DomainException $e) { throw new \RuntimeException('Deposit confirmation missing.',0,$e); }
             $this->store->put($key,['status'=>'done','at'=>time(),'invoice_id'=>$id]);
             return ['items'=>[['invoice_id'=>$id]]];
         }
