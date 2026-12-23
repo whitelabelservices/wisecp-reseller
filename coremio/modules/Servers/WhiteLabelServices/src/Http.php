@@ -57,7 +57,7 @@ final class Http
             CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_HTTPHEADER=>$headers,CURLOPT_FOLLOWLOCATION=>false,
             CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>$timeout,CURLOPT_SSL_VERIFYPEER=>true,
             CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_PROXY=>'',
-            CURLOPT_RESOLVE=>["$host:$port:".$ips[0]],CURLOPT_USERAGENT=>'WhiteLabelServices-WISECP/1.0.1',
+            CURLOPT_RESOLVE=>["$host:$port:".$ips[0]],CURLOPT_USERAGENT=>'WhiteLabelServices-WISECP/1.0.2',
         ];
     }
 
