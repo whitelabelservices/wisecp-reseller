@@ -650,7 +650,17 @@ final class AdminData
                 $pricing_policy=(new CatalogPolicy($this->api,$this->store))->read();
                 $category_groups=Catalog::splitCategories($categories);
                 $is_reseller_exclusive=Catalog::isResellerExclusive($category);
-                return compact('categories','category','category_groups','is_reseller_exclusive','cat77_unavailable','products','policy','groups','listing','source','pricing_policy');
+                $account_discount=(new Reseller($this->api,$this->store))->activeDiscount();
+                $effective_discount=$is_reseller_exclusive ? 0 : (int)$account_discount['rate'];
+                $reseller_discount=$account_discount + ['effective_rate'=>$effective_discount];
+                foreach ($listing as &$meta) {
+                    $meta['list_cost']=$meta['cost'];
+                    if ($effective_discount>0 && $meta['cost']!==null) {
+                        $meta['cost']=Reseller::discountedCost($meta['cost'],$effective_discount);
+                    }
+                }
+                unset($meta);
+                return compact('categories','category','category_groups','is_reseller_exclusive','cat77_unavailable','products','policy','groups','listing','source','pricing_policy','reseller_discount');
             case 'services':
                 $rows=AdminReport::orderInventory($this->services());
                 return ['rows'=>$rows,'fleet'=>(new Fleet($this->api,$this->store))->read($rows),'power_reviews'=>$this->powerReviews($rows),'pool_reviews'=>$this->poolReviews($rows)];

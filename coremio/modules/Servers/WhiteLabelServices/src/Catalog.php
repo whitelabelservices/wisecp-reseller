@@ -194,7 +194,7 @@ final class Catalog
         return ['rate'=>$rate,'converted'=>bccomp($rate,'1',8)!==0,'category_id'=>$category];
     }
 
-    public static function offer(array $listing,array $p,int $category,CatalogPricing $pricing,?CatalogPricing $optionPricing=null): array
+    public static function offer(array $listing,array $p,int $category,CatalogPricing $pricing,?CatalogPricing $optionPricing=null,int $resellerDiscountRate=0): array
     {
         $id = self::id($listing['id'] ?? null);
         if (self::id($p['id'] ?? null) !== $id || !empty($listing['out_of_stock'])) {
@@ -212,7 +212,9 @@ final class Catalog
         foreach ($p['config']['product'] ?? [] as $field) {
             if (($field['id'] ?? '') === 'cycle') CatalogPricing::resolve($orderCurrency,$field);
         }
-        $prices = $setup = $warnings = $costs = $base = [];
+        $exclusive = self::isResellerExclusive($category);
+        $effectiveDiscount = (!$exclusive && $resellerDiscountRate > 0 && $resellerDiscountRate < 100) ? $resellerDiscountRate : 0;
+        $prices = $setup = $warnings = $costs = $listCosts = $base = [];
         $flex = [];
         foreach (self::periods($p,$flex) as $key=>$row) {
             CatalogPricing::resolve($orderCurrency,$row);
@@ -220,16 +222,19 @@ final class Catalog
             $rawSetup = CatalogPricing::decimal($row['setup'] ?? 0);
             $scaledPrice = $converted ? bcmul($rawPrice,$portalRate,8) : $rawPrice;
             $scaledSetup = $converted ? bcmul($rawSetup,$portalRate,8) : $rawSetup;
-            $costs[$key] = $converted ? bcadd($scaledPrice,'0',8) : $row['price'];
+            $listCost = $converted ? bcadd($scaledPrice,'0',8) : $row['price'];
+            $netCost = $effectiveDiscount > 0 ? Reseller::discountedCost($scaledPrice,$effectiveDiscount) : $listCost;
+            $listCosts[$key] = $listCost;
+            $costs[$key] = $netCost;
             $base[$key]=[bcadd($rawPrice,'0',8),bcadd($rawSetup,'0',8)];
-            $prices[$key] = $pricing->sale($scaledPrice,true);
+            $prices[$key] = $pricing->sale($effectiveDiscount > 0 ? $netCost : $scaledPrice,true);
             $setup[$key] = $pricing->sale($scaledSetup);
         }
         ksort($base);
         $options = CatalogForms::parse($p,$optionPricing ?? $pricing,$warnings,$flex,false,$portalRate);
         $hostnameRequired = in_array('domain',array_column($p['config']['product'] ?? [],'id'),true);
-        $exclusive = self::isResellerExclusive($category);
         return compact('id','name','costs','prices','setup','options','warnings','hostnameRequired') + [
+            'list_costs'=>$listCosts,'reseller_discount_rate'=>$effectiveDiscount,
             'base_digest'=>hash('sha256',serialize($base)),'status'=>'preview','local_id'=>null,'location_id'=>$p['location_id'] ?? null,
             'series_id'=>$p['series_id'] ?? null,'upgrade_ids'=>$p['upgrade_ids'] ?? [],
             'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive,
@@ -251,6 +256,7 @@ final class Catalog
         $slug = (string)($categories[$category]['slug'] ?? '');
         $store = new Store($this->api->accountKey());
         $native = new CatalogNative($this->api);
+        $resellerDiscount = self::isResellerExclusive($category) ? 0 : (new Reseller($this->api,$store))->activeDiscount()['rate'];
         foreach ($ids as $id) {
             $id = self::id($id);
             if (!isset($products[$id]) || isset($items[$id])) throw new DomainException('Missing or duplicate plan.');
@@ -262,7 +268,7 @@ final class Catalog
             $original = $previous['option_pricing'] ?? $previous['pricing'] ?? null;
             $optionPricing = ($original['source_currency'] ?? null) === $pricing->details['source_currency']
                 ? new CatalogPricing($original) : $pricing;
-            $offer = self::offer($products[$id],$p,$category,$pricing,$optionPricing);
+            $offer = self::offer($products[$id],$p,$category,$pricing,$optionPricing,$resellerDiscount);
             $offer['local_id'] = $previous['local_id'] ?? null;
             $listing = $products[$id] + ['description'=>$p['description'] ?? ''];
             $items[$id] = CatalogPortal::placement($offer,$listing,$slug,$input,$groups,$store);
@@ -271,7 +277,7 @@ final class Catalog
         $digest = hash('sha256',serialize([
             $category,$slug,$items,array_diff_key($pricing->details,['date'=>true]),$input['currency_id'] ?? null,
             $input['brand_prefix'] ?? '',$input['strip_location'] ?? false,$input['hidden'] ?? true,
-            $input['update_prices'] ?? false,$input['promo_code'] ?? '',
+            $input['update_prices'] ?? false,$input['promo_code'] ?? '',$resellerDiscount,
         ]));
         if (isset($input['expected_digest']) && !hash_equals($digest,$input['expected_digest'])) {
             throw new DomainException('Provider offer changed. Preview the selection again.');

@@ -38,7 +38,7 @@ final class AdminReport
     /** Only browser-visible totals and stable, translatable reasons leave the import pipeline. */
     public static function catalogItem(array $item,array $pricing=[]): array
     {
-        $out=array_intersect_key($item,array_flip(['id','local_id','status','prices','setup','current_prices','hidden','reseller_exclusive','discount_eligible']));
+        $out=array_intersect_key($item,array_flip(['id','local_id','status','prices','setup','current_prices','hidden','reseller_exclusive','discount_eligible','reseller_discount_rate']));
         $out['group']=ClientView::text($item['group'] ?? '','—');
         $out['name']=ClientView::text($item['name'] ?? '','Cloud Server');
         $out['options_count']=count($item['options'] ?? []);
@@ -54,6 +54,9 @@ final class AdminReport
                 if (!$source || !$currency || bccomp($rate,'0',8)<=0 || ($currency===$source && bccomp($rate,'1',8)!==0)) continue;
                 $converted=bcadd(bcmul(CatalogPricing::decimal($item['costs'][$term]),$rate,16),'0.005',2);
                 $line=['cost'=>$converted]+self::termMargin($converted,$sale);
+                if (!empty($item['reseller_discount_rate']) && isset($item['list_costs'][$term])) {
+                    $line['list_cost']=bcadd(bcmul(CatalogPricing::decimal($item['list_costs'][$term]),$rate,16),'0.005',2);
+                }
                 if (isset($out['current_prices'][$term])) $line+=self::termMargin($converted,$out['current_prices'][$term],'current_');
                 $out['margins'][$term]=$line;
             } catch (\DomainException) { /* Never estimate a missing cost or exchange rate. */ }

@@ -134,6 +134,7 @@ final class CatalogNative
                     'pricing'=>$pricing,'location_id'=>$item['location_id'],'series_id'=>$item['series_id'],
                     'specs'=>$specs,'specs_digest'=>CatalogPortal::specsDigest($specs),
                     'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive,
+                    'reseller_discount_rate'=>$exclusive ? 0 : (int)($item['reseller_discount_rate'] ?? 0),
                 ]);
             }
             unset($item);
@@ -486,6 +487,9 @@ final class CatalogNative
                 $saved['category_id']=$offer['category_id'];
                 $saved['reseller_exclusive']=Catalog::isResellerExclusive((int)$offer['category_id']);
                 $saved['discount_eligible']=!$saved['reseller_exclusive'];
+                if ($mode==='reprice' && !$saved['reseller_exclusive']) {
+                    $saved['reseller_discount_rate']=(int)($offer['reseller_discount_rate'] ?? 0);
+                }
                 $saved['base_digest']=$offer['base_digest'];
             }
             if (!in_array($mode,['reprice','identify'],true)) {

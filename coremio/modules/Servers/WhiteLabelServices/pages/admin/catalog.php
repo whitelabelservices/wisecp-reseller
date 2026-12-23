@@ -18,6 +18,9 @@ $catGroups=$data['category_groups'] ?? Catalog::splitCategories($data['categorie
 $isResellerExclusive=!empty($data['is_reseller_exclusive']) || Catalog::isResellerExclusive((int)$data['category']);
 $firstStandardCat=$catGroups['standard'][0]['id'] ?? null;
 $firstResellerCat=$catGroups['reseller'][0]['id'] ?? null;
+$resellerDiscount=$data['reseller_discount'] ?? ['rate'=>0,'effective_rate'=>0,'plan_name'=>null,'plan_key'=>null];
+$effectiveDiscount=(int)($resellerDiscount['effective_rate'] ?? 0);
+$fmtDiscountPct=static fn(int $rate):string=>$language==='tr' ? '%'.$rate : $rate.'%';
 if (in_array('other',array_column($listing,'location'),true)) $locations[]='other';
 $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
     <nav class="wa-catalog-pager" data-catalog-pager="<?=$top?'top':'bottom'?>" hidden
@@ -63,6 +66,14 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
     <?php endif ?>
     <?php if ($isResellerExclusive): ?>
     <div class="wo-caution" role="status"><?=$icon('info')?><span><strong><?=$t('reseller_exclusive_badge')?> (#<?=Catalog::RESELLER_CATEGORY_ID?>):</strong> <?=$t('reseller_cat77_notice')?></span></div>
+    <?php elseif ($effectiveDiscount>0): ?>
+    <div class="wa-discount-banner" role="status">
+        <?=$icon('reseller')?>
+        <span>
+            <strong><?=$t('reseller_discount_applied')?>: <?=$e(($resellerDiscount['plan_name'] ?? '').' ('.$fmtDiscountPct($effectiveDiscount).')')?></strong>
+            — <?=$t('reseller_discount_applied_note')?>
+        </span>
+    </div>
     <?php endif ?>
     <?php if (!$pricing): ?><p class="wa-warning" role="alert"><?=$t('no_fx')?></p><?php endif ?>
     <div class="wc-location-mobile">
@@ -238,7 +249,10 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
                             </div>
                         <?php endif ?></td>
                         <td class="wa-price wa-cost" data-label="<?=$t('price_cost')?>"><strong><?=$cost!==null && $source ? $catalogAmount(bcadd($cost,'0.005',2)):'—'?></strong>
-                            <small><?=$e($source)?><?=$cycle?></small></td>
+                            <small><?=$e($source)?><?=$cycle?></small>
+                            <?php if ($effectiveDiscount>0 && !empty($row['list_cost']) && $cost!==null && bccomp((string)$row['list_cost'],(string)$cost,8)>0): ?>
+                            <small class="wa-list-cost"><del><?=$catalogAmount(bcadd((string)$row['list_cost'],'0.005',2))?> <?=$e($source)?></del> <span class="wa-badge" data-tone="good">-<?=$e($fmtDiscountPct($effectiveDiscount))?></span></small>
+                            <?php endif ?></td>
                         <td class="wa-price" data-label="<?=$t('current_price')?>" data-existing hidden><strong><?=$catalogAmount($row['local_price'] ?? null)?></strong>
                             <small><?=$e($currency)?><?=$cycle?></small><small data-current-margin></small></td>
                         <td class="wa-price" data-label="<?=$existing?$proposed:$t('price_sale')?>"><strong data-sale><?=$catalogAmount($sale)?></strong>

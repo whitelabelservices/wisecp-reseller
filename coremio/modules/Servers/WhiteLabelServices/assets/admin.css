@@ -1130,6 +1130,11 @@ body:has(> #wls-admin) {overflow:hidden}
 #wls-admin .wa-scope-tab[aria-current=page] {background:var(--wls-accent-soft); border-color:var(--wls-accent-border); color:var(--wls-accent-text); font-weight:640}
 #wls-admin .wa-scope-tag {font-size:11px; font-weight:700; padding:2px 6px; border-radius:5px; background:var(--wls-amber-soft); color:var(--wls-amber)}
 #wls-admin[data-wls-theme=pearl] .wa-scope-tag {color:#92400e}
+#wls-admin .wa-discount-banner {display:flex; align-items:center; gap:10px; background:var(--wls-emerald-soft); border:1px solid var(--wls-emerald); color:var(--wls-text); border-radius:var(--wls-radius); padding:11px 14px; margin:0 0 16px; font-size:13px; line-height:1.45}
+#wls-admin .wa-discount-banner .wa-icon {color:var(--wls-emerald); flex:none}
+#wls-admin .wa-list-cost {display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:2px}
+#wls-admin .wa-list-cost del {opacity:.72}
+#wls-admin .wa-list-cost .wa-badge {font-size:11px; padding:1px 5px; min-width:0}
 #wls-admin .wa-reseller {display:grid; gap:18px}
 #wls-admin .wa-reseller .wa-card {margin:0}
 #wls-admin .wa-reseller .wa-heading h3 {display:inline-flex; align-items:center; gap:8px}

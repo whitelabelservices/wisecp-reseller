@@ -32,6 +32,37 @@ final class Reseller
         return $categoryId === self::CATEGORY_ID;
     }
 
+    /** Apply reseller plan discount percentage (0..99) to a positive decimal list cost using exact BCMath. */
+    public static function discountedCost(string $listCost,int $discountRate): string
+    {
+        $cost=CatalogPricing::decimal($listCost);
+        if ($discountRate<=0 || $discountRate>=100 || !function_exists('bcmul')) return $cost;
+        $factor=bcdiv((string)(100-$discountRate),'100',8);
+        return bcmul($cost,$factor,8);
+    }
+
+    /**
+     * Return the active reseller tier discount for standard products (never category #77).
+     * Fails closed to rate=0 on any API error, non-active status, or inactive discount flag.
+     * @return array{rate:int,plan_key:?string,plan_name:?string}
+     */
+    public function activeDiscount(): array
+    {
+        $none=['rate'=>0,'plan_key'=>null,'plan_name'=>null];
+        try {
+            $summary=$this->summary(false);
+        } catch (\Throwable) {
+            return $none;
+        }
+        $plan=$summary['plan'] ?? null;
+        if (($summary['status'] ?? '')!=='active' || !is_array($plan) || empty($plan['discount_active'])) {
+            return $none;
+        }
+        $rate=(int)($plan['discount_rate'] ?? 0);
+        if ($rate<=0 || $rate>=100) return $none;
+        return ['rate'=>$rate,'plan_key'=>$plan['key'] ?? null,'plan_name'=>$plan['name'] ?? null];
+    }
+
     private function generation(): int
     {
         $val=$this->store->get(self::GEN_KEY,0);

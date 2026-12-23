@@ -579,6 +579,11 @@
                 exBadge.dataset.tone = 'warn';
                 box.append(exBadge);
                 box.append(element('p', labels.reseller_cat77_short || '', 'wa-warning'));
+            } else if (item.reseller_discount_rate > 0) {
+                const pct = root.lang === 'tr' ? '%' + item.reseller_discount_rate : item.reseller_discount_rate + '%';
+                const dBadge = element('span', (labels.reseller_discount_applied || 'Reseller discount') + ' -' + pct, 'wa-badge');
+                dBadge.dataset.tone = 'good';
+                box.append(dBadge);
             }
             if (planned === 'skip') {
                 box.dataset.skip = '1';
@@ -604,7 +609,10 @@
                     const detail = item.margins?.[cycle];
                     if (detail) {
                         const code = result.pricing.currency;
-                        line.append(element('small',labels.margin_cost + ' · ' + displayAmount(detail.cost) + ' ' + code));
+                        const costLine = detail.list_cost && detail.list_cost !== detail.cost
+                            ? (labels.reseller_list_cost || 'List') + ' ' + displayAmount(detail.list_cost) + ' → ' + labels.margin_cost + ' ' + displayAmount(detail.cost) + ' ' + code
+                            : labels.margin_cost + ' · ' + displayAmount(detail.cost) + ' ' + code;
+                        line.append(element('small',costLine));
                         for (const key of (planned === 'skip' ? ['current_'] : ['current_', ''])) {
                             const figure = detail[key + 'margin'];
                             const tone = detail[key + 'tone'];

@@ -100,10 +100,13 @@ final class CatalogPolicy
         $items=$this->categoryProducts[$category];
         AdminGuard::ensure(isset($items[$id]));
         $plan=$catalog->plan((string)$id)['product'];
-        $offer=Catalog::offer($items[$id],$plan,$category,$pricing,$options);
+        $savedDiscount=Catalog::isResellerExclusive($category) ? 0 : (int)($saved['reseller_discount_rate'] ?? 0);
+        $offer=Catalog::offer($items[$id],$plan,$category,$pricing,$options,$savedDiscount);
         if ($next) {
-            $updated=Catalog::offer($items[$id],$plan,$category,$next,$options);
+            $activeDiscount=Catalog::isResellerExclusive($category) ? 0 : (new Reseller($this->api,$this->store))->activeDiscount()['rate'];
+            $updated=Catalog::offer($items[$id],$plan,$category,$next,$options,$activeDiscount);
             $offer['new_terms']=['prices'=>$updated['prices'],'setup'=>$updated['setup']];
+            $offer['reseller_discount_rate']=$activeDiscount;
         }
         return ['category_id'=>$category]+$offer;
     }
