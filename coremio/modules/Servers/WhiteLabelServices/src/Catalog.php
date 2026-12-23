@@ -100,6 +100,81 @@ final class Catalog
         return $periods;
     }
 
+    /**
+     * Derive the USD -> account currency factor when /order/{id} returns unlabeled or USD prices
+     * for a non-USD reseller account. Returns '1' for USD accounts or when /order already matches
+     * the account-currency listing prices (prevents double conversion). Fails closed on mismatches
+     * or Flex zero-price listings.
+     */
+    public static function portalRate(array $listing,array $p,string $accountCurrency): string
+    {
+        $accountCurrency=strtoupper(trim($accountCurrency));
+        if ($accountCurrency==='USD' || $accountCurrency==='XXX') return '1';
+        $declared=CatalogPricing::code($p);
+        $listItems=[];
+        foreach ($listing['periods'] ?? [] as $row) {
+            $cycle=$row['value'] ?? '';
+            if (!isset(self::TERMS[$cycle]) || isset($listItems[$cycle])) throw new DomainException('Invalid listing billing cycle.');
+            $price=CatalogPricing::decimal($row['price'] ?? '');
+            if (bccomp($price,'0',8)<=0) throw new DomainException('Cannot verify portal currency ratio.');
+            $listItems[$cycle]=$price;
+        }
+        $orderFlex=[];
+        $orderItems=[];
+        foreach (self::periods($p,$orderFlex) as $cycle=>$row) {
+            if ($orderFlex) throw new DomainException('Cannot verify portal currency ratio for Flex plan.');
+            $price=CatalogPricing::decimal($row['price'] ?? '');
+            if (bccomp($price,'0',8)<=0) throw new DomainException('Cannot verify portal currency ratio.');
+            $orderItems[$cycle]=$price;
+        }
+        if (!$listItems || !$orderItems || array_diff_key($orderItems,$listItems)) {
+            throw new DomainException('Cannot verify portal currency ratio.');
+        }
+        $bestCycle='';
+        $bestOrder='0';
+        foreach ($orderItems as $cycle=>$price) {
+            if (bccomp($price,$bestOrder,8)>0) {
+                $bestOrder=$price;
+                $bestCycle=$cycle;
+            }
+        }
+        $ratio=bcdiv($listItems[$bestCycle],$bestOrder,8);
+        if (bccomp($ratio,'0',8)<=0) throw new DomainException('Invalid portal currency ratio.');
+        foreach ($orderItems as $cycle=>$orderPrice) {
+            $expected=bcmul($orderPrice,$ratio,8);
+            $actual=$listItems[$cycle];
+            $diff=ltrim(bcsub($expected,$actual,8),'-');
+            $tol=bcmul($actual,'0.005',8);
+            if (bccomp($tol,'0.05',8)<0) $tol='0.05';
+            if (bccomp($diff,$tol,8)>0) throw new DomainException('Portal currency ratio mismatch.');
+        }
+        $nearOne=bccomp(ltrim(bcsub($ratio,'1',8),'-'),'0.005',8)<=0;
+        if ($declared!==null && $declared===$accountCurrency) {
+            if (!$nearOne) throw new DomainException('Conflicting portal currency.');
+            return '1';
+        }
+        if ($declared!==null && $declared!=='USD') {
+            throw new DomainException('Unsupported portal currency.');
+        }
+        return $nearOne ? '1' : $ratio;
+    }
+
+    /** @return array{rate:string,converted:bool,category_id:int} */
+    public static function portalFactor(ApiClient $api,int $productId,string $accountCurrency,?int $categoryId=null): array
+    {
+        $accountCurrency=strtoupper(trim($accountCurrency));
+        if ($accountCurrency==='USD' || $accountCurrency==='XXX') {
+            return ['rate'=>'1','converted'=>false,'category_id'=>$categoryId ?? 0];
+        }
+        $catalog=new self($api);
+        $plan=$catalog->plan((string)$productId)['product'];
+        $category=$categoryId ?: self::id($plan['category_id'] ?? null);
+        $products=array_column($catalog->products((string)$category),null,'id');
+        if (!isset($products[$productId])) throw new DomainException('Unavailable plan for currency check.');
+        $rate=self::portalRate($products[$productId],$plan,$accountCurrency);
+        return ['rate'=>$rate,'converted'=>bccomp($rate,'1',8)!==0,'category_id'=>$category];
+    }
+
     public static function offer(array $listing,array $p,int $category,CatalogPricing $pricing,?CatalogPricing $optionPricing=null): array
     {
         $id = self::id($listing['id'] ?? null);
@@ -109,23 +184,30 @@ final class Catalog
         $name = trim(strip_tags((string)($p['name'] ?? $listing['name'] ?? '')));
         if ($name === '') throw new DomainException('Missing product name.');
         if ((int)($p['category_id'] ?? $category) !== $category) throw new DomainException('Plan changed category.');
-        $pricing->currency($p);
         $pricing->currency($listing);
         foreach ($listing['periods'] ?? [] as $term) $pricing->currency($term);
+        $portalRate = self::portalRate($listing,$p,$pricing->details['source_currency']);
+        $converted = bccomp($portalRate,'1',8) !== 0;
+        $orderCurrency = $converted ? 'USD' : $pricing->details['source_currency'];
+        CatalogPricing::resolve($orderCurrency,$p);
         foreach ($p['config']['product'] ?? [] as $field) {
-            if (($field['id'] ?? '') === 'cycle') $pricing->currency($field);
+            if (($field['id'] ?? '') === 'cycle') CatalogPricing::resolve($orderCurrency,$field);
         }
         $prices = $setup = $warnings = $costs = $base = [];
         $flex = [];
         foreach (self::periods($p,$flex) as $key=>$row) {
-            $pricing->currency($row);
-            $costs[$key] = $row['price'];
-            $base[$key]=[bcadd((string)$row['price'],'0',8),bcadd((string)($row['setup'] ?? 0),'0',8)];
-            $prices[$key] = $pricing->sale($row['price'],true);
-            $setup[$key] = $pricing->sale($row['setup'] ?? 0);
+            CatalogPricing::resolve($orderCurrency,$row);
+            $rawPrice = CatalogPricing::decimal($row['price']);
+            $rawSetup = CatalogPricing::decimal($row['setup'] ?? 0);
+            $scaledPrice = $converted ? bcmul($rawPrice,$portalRate,8) : $rawPrice;
+            $scaledSetup = $converted ? bcmul($rawSetup,$portalRate,8) : $rawSetup;
+            $costs[$key] = $converted ? bcadd($scaledPrice,'0.005',2) : $row['price'];
+            $base[$key]=[bcadd($rawPrice,'0',8),bcadd($rawSetup,'0',8)];
+            $prices[$key] = $pricing->sale($scaledPrice,true);
+            $setup[$key] = $pricing->sale($scaledSetup);
         }
         ksort($base);
-        $options = CatalogForms::parse($p,$optionPricing ?? $pricing,$warnings,$flex);
+        $options = CatalogForms::parse($p,$optionPricing ?? $pricing,$warnings,$flex,false,$portalRate);
         $hostnameRequired = in_array('domain',array_column($p['config']['product'] ?? [],'id'),true);
         return compact('id','name','costs','prices','setup','options','warnings','hostnameRequired') + [
             'base_digest'=>hash('sha256',serialize($base)),'status'=>'preview','local_id'=>null,'location_id'=>$p['location_id'] ?? null,

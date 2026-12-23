@@ -60,17 +60,18 @@ trait Billing
                         throw new RuntimeException('Order currency changed.');
                     if ($previous===null) $this->claims->put($key,$currency);
                 });
+                $factor=Catalog::portalFactor($this->api,(int)$payload['product_id'],$currency);
                 $reply=$this->api->request('POST','/quote',[
                     'pay_method'=>$payload['pay_method'],'output'=>'short',
                     'items'=>[['type'=>'product']+array_diff_key($payload,['pay_method'=>true])],
                 ]);
                 Quote::checkProduct($reply,(int)$payload['product_id'],$payload['cycle']);
-                $quote=Quote::summary($reply,$currency);
+                $quote=Quote::summary($reply,$currency,$factor['rate']);
                 $gross=self::amount($quote['gross_total']);
                 if ($gross<1 || $gross>$cap) throw new RuntimeException('Review order cost.');
             }
             if (($this->store->get("review.order.$local")['message']??'')===$message) $this->store->delete("review.order.$local");
-            return $cap>0 ? ['currency'=>$quote['currency'],'gross_total'=>$quote['gross_total']] : null;
+            return $cap>0 ? ['currency'=>$quote['currency'],'gross_total'=>$quote['gross_total']]+($factor['converted']?['converted'=>true]:[]) : null;
         } catch (Throwable $e) {
             $this->review("order.$local",$local,$message);
             throw new RuntimeException($message);
@@ -128,7 +129,9 @@ trait Billing
         }
         $net=self::amount($bill['total']??'');
         $gross=$net+self::amount(array_key_exists('credit',$bill)?$bill['credit']:0);
-        if ($gross!==self::amount($order['gross_total'])
+        // Converted non-USD quotes allow at most 5 minor units (0.05) of FX rounding difference.
+        $tolerance=!empty($order['converted']) ? 5 : 0;
+        if (abs($gross-self::amount($order['gross_total']))>$tolerance
             || (array_key_exists('subtotal',$bill) && $gross!==self::amount($bill['subtotal'])
                 +self::amount($bill['tax']??0)+self::amount($bill['tax2']??0)))
             throw new RuntimeException('Order invoice amount changed.');

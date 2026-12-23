@@ -81,13 +81,17 @@ final class CatalogForms
         return ClientView::image($raw) ?: 'Option '.$position;
     }
 
-    public static function parse(array $product, CatalogPricing $pricing, array &$warnings,array $flex=[],bool $forOrder=false): array
+    public static function parse(array $product, CatalogPricing $pricing, array &$warnings,array $flex=[],bool $forOrder=false,string $costScale='1'): array
     {
         $forms = $product['config']['forms'] ?? null;
         if (!is_array($forms)) throw new DomainException('Missing order form.');
+        $costScale = CatalogPricing::decimal($costScale);
+        if (bccomp($costScale,'0',8)<=0) throw new DomainException('Invalid option currency scale.');
+        $scaled = bccomp($costScale,'1',8) !== 0;
+        $expectedCurrency = $scaled ? 'USD' : $pricing->details['source_currency'];
         $result = [];
         foreach ($forms as $form) {
-            $pricing->currency($form);
+            CatalogPricing::resolve($expectedCurrency,$form);
             $id = Catalog::id($form['id'] ?? null);
             if (isset($result[$id])) throw new DomainException('Duplicate form.');
             $type = $form['type'] ?? '';
@@ -112,9 +116,13 @@ final class CatalogForms
             foreach ($items as $item) {
                 if (!empty($item['hidden']) && !$range) continue;
                 $itemId = Catalog::id($item['id'] ?? null);
-                $pricing->currency($item);
+                CatalogPricing::resolve($expectedCurrency,$item);
                 $price = CatalogPricing::decimal($item['unit_price'] ?? $item['price'] ?? 0);
                 $setup = CatalogPricing::decimal($item['setup'] ?? 0);
+                if ($scaled) {
+                    $price = bcmul($price,$costScale,8);
+                    $setup = bcmul($setup,$costScale,8);
+                }
                 $min = $max = $step = 1;
                 $included = 0;
                 if ($range) {

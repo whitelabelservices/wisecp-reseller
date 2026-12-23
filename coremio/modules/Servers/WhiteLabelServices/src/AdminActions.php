@@ -407,7 +407,8 @@ final class AdminActions
                 'items'=>[['type'=>'product','product_id'=>$product,'domain'=>'quote-preview.example','cycle'=>$cycle]]]);
             Quote::checkProduct($result,$product,$cycle);
             $source=ShopPricing::source($this->api);
-            $summary=Quote::summary($result,$source);
+            $factor=Catalog::portalFactor($this->api,$product,$source);
+            $summary=Quote::summary($result,$source,$factor['rate']);
             AdminGuard::ensure(AdminGuard::cents($summary['gross_total'])>0 && $summary['currency']===$source);
             unset($summary['tax_label']);
             $fx=null;

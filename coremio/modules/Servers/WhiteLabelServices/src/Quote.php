@@ -24,9 +24,16 @@ final class Quote
         return bcadd($amount,'0.005',2);
     }
 
-    /** One product, in the reseller account currency. WLS total is due after credit. */
-    public static function summary(array $response,?string $accountCurrency=null): array
+    /**
+     * One product, in the reseller account currency. WLS total is due after credit.
+     * When $portalRate !== '1', the raw quote payload is in USD and is scaled into $accountCurrency
+     * after verifying internal total consistency (prevents double conversion and rounding noise).
+     */
+    public static function summary(array $response,?string $accountCurrency=null,string $portalRate='1'): array
     {
+        $portalRate=CatalogPricing::decimal($portalRate);
+        if (bccomp($portalRate,'0',8)<=0) throw new DomainException('Invalid portal currency rate.');
+        $converted=bccomp($portalRate,'1',8)!==0;
         $sum=$response['summary']??[];
         $item=$response['items'][0]??[];
         $product=$item['product']??[];
@@ -36,7 +43,16 @@ final class Quote
             || !is_array($taxes) || !empty($product['out_of_stock']) || !empty($item['error'])
             || !filter_var($item['valid']??true,FILTER_VALIDATE_BOOL))
             throw new DomainException('Unavailable WLS quote.');
-        $currency=CatalogPricing::resolve($accountCurrency,$response,$sum,$item,$product,$recurring);
+        if ($converted) {
+            if (!$accountCurrency || strtoupper(trim($accountCurrency))==='USD')
+                throw new DomainException('Invalid quote conversion currency.');
+            $declared=CatalogPricing::resolve(null,$response,$sum,$item,$product,$recurring);
+            if ($declared!==null && $declared!=='USD')
+                throw new DomainException('Conflicting quote currency.');
+            $currency=strtoupper(trim($accountCurrency));
+        } else {
+            $currency=CatalogPricing::resolve($accountCurrency,$response,$sum,$item,$product,$recurring);
+        }
         $base=$sum['subtotal']??$sum['cost']??$product['price']??null;
         if (!$currency || ($base===null && !isset($sum['total']) && !isset($recurring['price'])))
             throw new DomainException('Incomplete WLS quote.');
@@ -51,7 +67,7 @@ final class Quote
         $labels=[];
         foreach ($taxes as $row) {
             if (!is_array($row) || !is_string($row['name']??'Tax')) throw new DomainException('Invalid WLS tax.');
-            CatalogPricing::resolve($currency,$row);
+            CatalogPricing::resolve($converted?'USD':$currency,$row);
             $tax=bcadd($tax,CatalogPricing::decimal($row['tax']??null),8);
             $name=mb_substr(trim(strip_tags($row['name']??'Tax')),0,80);
             $rate=$row['value']??'';
@@ -65,6 +81,18 @@ final class Quote
         $net=self::money($rawNet);
         if (bccomp($gross,'0',8)<0 || bccomp($rawNet,'0',8)<0 || bccomp($net,'0',2)<0 || ($total!==null && bccomp($net,self::money($total),2)!==0))
             throw new DomainException('Conflicting WLS quote totals.');
+
+        if ($converted) {
+            $subtotal=bcmul($subtotal,$portalRate,8);
+            $setup=bcmul($setup,$portalRate,8);
+            $discount=bcmul($discount,$portalRate,8);
+            $tax=bcmul($tax,$portalRate,8);
+            $credit=bcmul($credit,$portalRate,8);
+            $gross=bcmul($gross,$portalRate,8);
+            $rawNet=bcmul($rawNet,$portalRate,8);
+            $renewal=bcmul($renewal,$portalRate,8);
+            $net=self::money($rawNet);
+        }
 
         return [
             'subtotal'=>self::money($subtotal),'setup_fee'=>self::money($setup),'discount'=>self::money($discount),

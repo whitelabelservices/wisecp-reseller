@@ -13,7 +13,7 @@ final class ShopPricing
         return $code;
     }
 
-    // Provider amounts are already denominated in the reseller's own currency.
+    // Account currency from /balance. Some portal endpoints (/order, /quote) return USD amounts for non-USD accounts; Catalog::portalRate() verifies and converts them.
     public static function resolve(string $source,mixed $markup): array
     {
         $markup=CatalogPricing::decimal($markup);
