@@ -38,7 +38,7 @@ final class AdminReport
     /** Only browser-visible totals and stable, translatable reasons leave the import pipeline. */
     public static function catalogItem(array $item,array $pricing=[]): array
     {
-        $out=array_intersect_key($item,array_flip(['id','local_id','status','prices','setup','current_prices','hidden']));
+        $out=array_intersect_key($item,array_flip(['id','local_id','status','prices','setup','current_prices','hidden','reseller_exclusive','discount_eligible']));
         $out['group']=ClientView::text($item['group'] ?? '','—');
         $out['name']=ClientView::text($item['name'] ?? '','Cloud Server');
         $out['options_count']=count($item['options'] ?? []);

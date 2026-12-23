@@ -82,6 +82,7 @@
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/pricing-policy.php
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/profit.php
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/renewals.php
+!/coremio/modules/Servers/WhiteLabelServices/pages/admin/reseller.php
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/reviews.php
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/section.php
 !/coremio/modules/Servers/WhiteLabelServices/pages/admin/services.php
@@ -163,6 +164,7 @@
 !/coremio/modules/Servers/WhiteLabelServices/src/ReleaseCenter.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ReleaseFeed.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ReleasePackage.php
+!/coremio/modules/Servers/WhiteLabelServices/src/Reseller.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ServiceIdentity.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ServiceRegion.php
 !/coremio/modules/Servers/WhiteLabelServices/src/ShopPricing.php

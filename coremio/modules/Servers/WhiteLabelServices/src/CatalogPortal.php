@@ -190,9 +190,12 @@ final class CatalogPortal
             $name = self::text((string)($product['name'] ?? ''));
             $description = self::text((string)($product['description'] ?? ''));
             [$cycle,$cost] = self::cost($product,$source);
+            $rowCategory = isset($product['category_id']) ? (int)$product['category_id'] : $category;
+            $exclusive = Catalog::isResellerExclusive($rowCategory);
             $out[$id] = ['location'=>self::location($name,$description),'series'=>self::series($name,$slug),
                 'specs'=>self::specs($description),'cost'=>$cost,'cycle'=>$cycle,
-                'local_id'=>null,'local_name'=>'','local_price'=>null];
+                'local_id'=>null,'local_name'=>'','local_price'=>null,
+                'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive];
             $saved = $store->get("catalog.product.$id");
             if (!$saved) continue;
             $local = Catalog::id($saved['local_id'] ?? null);
@@ -257,6 +260,11 @@ final class CatalogPortal
     public static function placement(array $item,array $listing,string $slug,array $input,array $groups,Store $store): array
     {
         $raw = $item['name'];
+        $inputCategory = isset($input['category_id']) ? (int)$input['category_id'] : 0;
+        if ($inputCategory>0 && isset($listing['category_id']) && (int)$listing['category_id']!==$inputCategory) {
+            throw new DomainException('Plan changed category.');
+        }
+        $exclusive = Catalog::isResellerExclusive($inputCategory ?: (isset($listing['category_id']) ? (int)$listing['category_id'] : null));
         $description = self::text((string)($listing['description'] ?? ''));
         $location = self::location($raw,$description);
         $series = self::series($raw,$slug);
@@ -264,7 +272,8 @@ final class CatalogPortal
         $key = $mode;
         $groupId = null;
         if ($mode === 'single' || $mode === 'by_location') {
-            if ($mode === 'by_location') $key = $location.($series==='lxc' ? '.lxc' : '.servers');
+            if ($mode === 'by_location') $key = ($exclusive ? 'reseller.' : '').$location.($series==='lxc' ? '.lxc' : '.servers');
+            elseif ($exclusive) $key = 'reseller';
             $labels = self::groupLabels($key);
             $group = self::groupLabel($labels,\Language::selected());
             $matches = array_keys(array_intersect($groups,$labels));
@@ -291,6 +300,7 @@ final class CatalogPortal
         return $item + compact('location','series','group','hidden') + [
             'group_mode'=>(string)$mode,'group_key'=>(string)$key,'group_id'=>$groupId,
             'specs'=>self::specs($description),
+            'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive,
         ];
     }
 
@@ -305,7 +315,11 @@ final class CatalogPortal
         if ($key === 'single') return ['en'=>'Cloud Servers','tr'=>'Cloud Sunucular','de'=>'Cloud-Server',
             'fr'=>'Serveurs Cloud','es'=>'Servidores Cloud','ru'=>'Облачные серверы','az'=>'Bulud serverləri','ar'=>'خوادم سحابية',
             'nl'=>'Cloudservers','it'=>'Server Cloud','pt-br'=>'Servidores em nuvem','pt'=>'Servidores na nuvem','uk'=>'Хмарні сервери'];
-        [$location,$kind] = explode('.',$key);
+        if ($key === 'reseller') return ['en'=>'Reseller-Exclusive Servers','tr'=>'Bayilere Özel Sunucular','de'=>'Reseller-Exklusiv-Server',
+            'fr'=>'Serveurs exclusifs revendeurs','es'=>'Servidores exclusivos para revendedores','ru'=>'Серверы для реселлеров','az'=>'Bayilərə özəl serverlər','ar'=>'خوادم حصرية للموزعين',
+            'nl'=>'Reseller-exclusieve servers','it'=>'Server esclusivi rivenditori','pt-br'=>'Servidores exclusivos para revendedores','pt'=>'Servidores exclusivos para revendedores','uk'=>'Сервери для реселерів'];
+        $resellerPrefix = str_starts_with($key,'reseller.');
+        [$location,$kind] = explode('.',$resellerPrefix ? substr($key,9) : $key);
         // VDS and Cloud Flex share a category. Location keys stay independent of the translated titles.
         $names = [
             'en'=>['servers'=>'Servers','lxc'=>'LXC Containers','other'=>'Other %s',
@@ -336,7 +350,12 @@ final class CatalogPortal
                 'tr'=>'%s Туреччина (Стамбул)','de'=>'%s Німеччина (Франкфурт)','us'=>'%s США (Нью-Йорк)'],
         ];
         $labels = [];
-        foreach ($names as $locale=>$row) $labels[$locale] = sprintf($row[$location],$row[$kind]);
+        foreach ($names as $locale=>$row) {
+            $base = sprintf($row[$location],$row[$kind]);
+            $labels[$locale] = $resellerPrefix
+                ? (($locale==='tr' ? 'Bayilere Özel — ' : 'Reseller — ').$base)
+                : $base;
+        }
         return $labels;
     }
 }

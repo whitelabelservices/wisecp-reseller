@@ -14,6 +14,10 @@ $families=array_column($listing,'series');
 $currency=$policy['currency'] ?? '';
 $proposed=$ui('Önerilen fiyat','Proposed price');
 $selectMatching=$ui('Tüm sayfalarda filtreye uyan ürünleri seç','Select matching products on all pages');
+$catGroups=$data['category_groups'] ?? Catalog::splitCategories($data['categories'] ?? []);
+$isResellerExclusive=!empty($data['is_reseller_exclusive']) || Catalog::isResellerExclusive((int)$data['category']);
+$firstStandardCat=$catGroups['standard'][0]['id'] ?? null;
+$firstResellerCat=$catGroups['reseller'][0]['id'] ?? null;
 if (in_array('other',array_column($listing,'location'),true)) $locations[]='other';
 $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
     <nav class="wa-catalog-pager" data-catalog-pager="<?=$top?'top':'bottom'?>" hidden
@@ -36,8 +40,30 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
     </nav>
 <?php };
 ?>
-<div data-catalog data-cycle-order="<?=implode(',',array_keys(Catalog::TERMS))?>" data-category-id="<?=(int)$data['category']?>" data-rate="<?=$e($policy['rate'] ?? '')?>"
+<div id="wa-import" tabindex="-1" data-catalog data-cycle-order="<?=implode(',',array_keys(Catalog::TERMS))?>" data-category-id="<?=(int)$data['category']?>" data-reseller-exclusive="<?=$isResellerExclusive?'1':'0'?>" data-rate="<?=$e($policy['rate'] ?? '')?>"
      data-round99="<?=!empty($policy['round99'])?'1':'0'?>" data-store-code="<?=$e($policy['currency'] ?? '')?>" data-source-code="<?=$e($source)?>">
+    <?php if (!empty($data['cat77_unavailable'])): ?>
+    <div class="wo-caution" role="alert"><?=$icon('alert')?><span><?=$t('reseller_cat77_unavailable')?></span></div>
+    <?php endif ?>
+    <?php if ($firstResellerCat!==null): ?>
+    <nav class="wa-scope-bar" aria-label="<?=$t('catalog_listing_scope')?>">
+        <div class="wa-scope-tabs">
+            <?php if ($firstStandardCat!==null): ?>
+            <a class="wa-scope-tab" href="<?=$href(['category'=>(int)$firstStandardCat])?>" <?=!$isResellerExclusive?'aria-current="page"':''?>>
+                <?=$icon('catalog')?><span><?=$t('catalog_group_standard')?></span>
+            </a>
+            <?php endif ?>
+            <a class="wa-scope-tab" href="<?=$href(['category'=>(int)$firstResellerCat])?>" <?=$isResellerExclusive?'aria-current="page"':''?>>
+                <?=$icon('reseller')?><span><?=$t('catalog_group_reseller')?></span>
+                <span class="wa-scope-tag">#<?=Catalog::RESELLER_CATEGORY_ID?></span>
+            </a>
+        </div>
+        <small class="wa-muted"><?=$t($isResellerExclusive?'reseller_cat77_short':'reseller_cat77_switch_hint')?></small>
+    </nav>
+    <?php endif ?>
+    <?php if ($isResellerExclusive): ?>
+    <div class="wo-caution" role="status"><?=$icon('info')?><span><strong><?=$t('reseller_exclusive_badge')?> (#<?=Catalog::RESELLER_CATEGORY_ID?>):</strong> <?=$t('reseller_cat77_notice')?></span></div>
+    <?php endif ?>
     <?php if (!$pricing): ?><p class="wa-warning" role="alert"><?=$t('no_fx')?></p><?php endif ?>
     <div class="wc-location-mobile">
         <label><span><?=$t('location')?></span><select data-location-picker aria-describedby="wc-location-info"></select></label>
@@ -173,14 +199,18 @@ $catalogPager=static function(bool $top) use ($ui,$t,$icon) { ?>
                     $valid=$pricing && $cost!==null;
                     try { $sale=$valid ? $pricing->sale($cost,true) : null; } catch (\DomainException) { $valid=false; $sale=null; } ?>
                     <tr data-product="<?=$id?>" data-place="<?=$loc?>" data-family="<?=$row['series']?>" data-name="<?=$e($name)?>"
+                        data-reseller-exclusive="<?=$isResellerExclusive?'1':'0'?>"
                         data-publication="<?=$existing?$e($outcome):''?>" data-installed="<?=$existing?'1':'0'?>" data-cost="<?=$e($cost)?>" data-current="<?=$e($row['local_price'] ?? '')?>" data-cycle="<?=$e($row['cycle'])?>"
                         <?=$existing!==($installed>0)?'hidden':''?>>
                         <td class="wa-tick"><label><input type="checkbox" name="product_ids[]" value="<?=$id?>" aria-label="#<?=$id?> <?=$e($name)?>" <?=$valid?'':'disabled'?>></label></td>
                         <td class="wa-item">
                             <div class="wa-item-title">
                                 <div class="product-name"><?=$e($existing ? ($row['local_name'] ?: $name) : $name)?></div>
+                                <?php if ($isResellerExclusive): ?>
+                                    <span class="wa-badge" data-exclusive-badge data-tone="warn"><?=$t('reseller_exclusive_short')?></span>
+                                <?php endif ?>
                                 <?php if ($existing): ?>
-                                    <span class="wa-badge" data-tone="<?=$outcome==='published'?'good':($outcome==='review'?'warn':'')?>"><?=$t($outcome==='review'?'catalog_locked':$outcome)?></span>
+                                    <span class="wa-badge" data-publication-badge data-tone="<?=$outcome==='published'?'good':($outcome==='review'?'warn':'')?>"><?=$t($outcome==='review'?'catalog_locked':$outcome)?></span>
                                 <?php endif ?>
                             </div>
                             <div class="wa-item-meta">

@@ -44,6 +44,7 @@ $icon=static function(string $name) {
         'inbox'=>'M3 14h5l2 3h4l2-3h5M3 14l3-10h12l3 10v6H3z',
         'refresh'=>'M3 12a9 9 0 0 1 15.5-6L21 9m0-6v6h-6M21 12A9 9 0 0 1 5.5 18L3 15m6 0H3v6',
         'folder'=>'M3 5h7l2 3h9v12H3z',
+        'reseller'=>'M12 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM8.21 13.89 7 23l5-3 5 3-1.21-9.12',
     ];
     return '<svg class="wa-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="'.$paths[$name].'"/></svg>';
 };

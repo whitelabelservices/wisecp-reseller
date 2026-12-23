@@ -527,9 +527,11 @@
             await request('product-publish',{values,rows:[]});
             outcome.textContent = outcome.dataset.success;
             root.wlsToast?.show('product-publish');
-            const badge = row.tr.querySelector('.wa-item-title .wa-badge');
-            badge.textContent = labels.published;
-            badge.dataset.tone = 'good';
+            const badge = row.tr.querySelector('[data-publication-badge]') || row.tr.querySelector('.wa-item-title .wa-badge:not([data-exclusive-badge])');
+            if (badge) {
+                badge.textContent = labels.published;
+                badge.dataset.tone = 'good';
+            }
             for (const option of root.querySelectorAll('[data-managed-product] option')) {
                 if (option.value !== values.product_id+'-'+values.local_id) continue;
                 const parts = option.textContent.split(' · ');
@@ -572,6 +574,12 @@
             const badge = element('span',caption + (item.local_id ? ' · WISECP #' + item.local_id : ''),'wa-badge');
             badge.dataset.tone = review || planned === 'skip' ? 'warn' : item.status === 'draft' || planned === 'draft' ? '' : 'good';
             box.append(badge);
+            if (item.reseller_exclusive) {
+                const exBadge = element('span', labels.reseller_exclusive_short || 'Reseller-exclusive', 'wa-badge');
+                exBadge.dataset.tone = 'warn';
+                box.append(exBadge);
+                box.append(element('p', labels.reseller_cat77_short || '', 'wa-warning'));
+            }
             if (planned === 'skip') {
                 box.dataset.skip = '1';
                 box.append(element('p',labels.catalog_before_skip,'wa-warning'));

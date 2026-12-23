@@ -589,8 +589,17 @@ final class AdminData
             case 'catalog':
                 $catalog=new Catalog($this->api);
                 $categories=$catalog->categories();
-                $category=AdminGuard::id($query['category'] ?? $categories[0]['id']);
-                AdminGuard::ensure(in_array($category,array_map('intval',array_column($categories,'id')),true));
+                $categoryIds=array_map('intval',array_column($categories,'id'));
+                $requestedCat=$query['category'] ?? null;
+                $cat77_unavailable=false;
+                if ($requestedCat!==null && (string)$requestedCat===(string)Catalog::RESELLER_CATEGORY_ID
+                    && !in_array(Catalog::RESELLER_CATEGORY_ID,$categoryIds,true)) {
+                    $cat77_unavailable=true;
+                    $category=AdminGuard::id($categories[0]['id']);
+                } else {
+                    $category=AdminGuard::id($requestedCat ?? $categories[0]['id']);
+                    AdminGuard::ensure(in_array($category,$categoryIds,true));
+                }
                 $products=$catalog->products((string)$category);
                 $slug=(string)(array_column($categories,null,'id')[$category]['slug'] ?? '');
                 $groups=CatalogPortal::groups();
@@ -639,7 +648,9 @@ final class AdminData
                 }
                 unset($meta);
                 $pricing_policy=(new CatalogPolicy($this->api,$this->store))->read();
-                return compact('categories','category','products','policy','groups','listing','source','pricing_policy');
+                $category_groups=Catalog::splitCategories($categories);
+                $is_reseller_exclusive=Catalog::isResellerExclusive($category);
+                return compact('categories','category','category_groups','is_reseller_exclusive','cat77_unavailable','products','policy','groups','listing','source','pricing_policy');
             case 'services':
                 $rows=AdminReport::orderInventory($this->services());
                 return ['rows'=>$rows,'fleet'=>(new Fleet($this->api,$this->store))->read($rows),'power_reviews'=>$this->powerReviews($rows),'pool_reviews'=>$this->poolReviews($rows)];
@@ -677,6 +688,11 @@ final class AdminData
             case 'brand':
                 return ['brand'=>$this->store->get('brand',[]),'products'=>$this->products()];
             case 'alerts': return AdminAlerts::settings($this->store);
+            case 'reseller':
+                $catIds=[];
+                try { $catIds=array_map('intval',array_column((new Catalog($this->api))->categories(),'id')); }
+                catch (\Throwable) {}
+                return (new Reseller($this->api,$this->store))->overview(!empty($query['refresh']),$catIds);
             default: throw new \DomainException('tab');
         }
     }

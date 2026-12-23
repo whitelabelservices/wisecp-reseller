@@ -4,7 +4,7 @@ $field=static fn(string $key,string $type='text',string $value='',array $options
     'type'=>$type,'name'=>'{lang.'.$key.'}','value'=>$value,'options'=>$options,'col_class'=>'col-md-6',
 ];
 return [
-    'name'=>'WhiteLabelServices','version'=>'1.0.3','type'=>'server','category'=>'virtualization',
+    'name'=>'WhiteLabelServices','version'=>'1.0.4','type'=>'server','category'=>'virtualization',
     'use-access-hash'=>false,'use-test-connection'=>true,'use-port'=>false,
     'service-relationship'=>'config.wls_service_id','help'=>'https://whitelabelservices.us/userapi/',
     'fields'=>[

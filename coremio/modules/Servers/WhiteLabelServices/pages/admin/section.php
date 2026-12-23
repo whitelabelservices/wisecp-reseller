@@ -77,6 +77,9 @@ switch ($tab) {
         require __DIR__.'/catalog.php';
         require __DIR__.'/pricing-policy.php';
         break;
+    case 'reseller':
+        require __DIR__.'/reseller.php';
+        break;
     case 'services':
         require __DIR__.'/services.php';
         foreach ($data['pool_reviews'] ?? [] as $row) {

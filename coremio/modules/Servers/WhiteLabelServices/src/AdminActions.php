@@ -35,6 +35,7 @@ final class AdminActions
             'pay','link','revoke','pdf','deposit','csv','quote','finance-forecast'=>'finance',
             'protect','create','rename','delete','addrule','delrule','attach','detach','reapply'=>'firewall',
             'forward','ticket-create','ticket-reply','ticket-open','ticket-close','ticket-sync','ticket-file','notification-ack','notification-ack-all'=>'support','alerts','test'=>'alerts','brand'=>'brand',
+            'reseller-apply','reseller-refresh'=>'reseller',
             default=>throw new DomainException('action')
         };
     }
@@ -169,7 +170,16 @@ final class AdminActions
         }
         if ($action==='import-match') return (new FleetImport($this->api,$this->store))->matchProduct($in['service_id']??null);
         if ($action==='service-identity') return (new ServiceIdentity($this->api,$this->store))->lookup($in['service_id']??null);
-        AdminGuard::ensure(in_array($action,['preview','csv','pdf','quote','bind-preview','ticket-file','release-check','change-check','fleet-import-preview','fleet-power-preview','fleet-unbind-preview','fleet-cancel-preview'],true) || ($in['confirm'] ?? '')==='1');
+        AdminGuard::ensure(in_array($action,['preview','csv','pdf','quote','bind-preview','ticket-file','release-check','change-check','fleet-import-preview','fleet-power-preview','fleet-unbind-preview','fleet-cancel-preview','reseller-refresh'],true) || ($in['confirm'] ?? '')==='1');
+        if ($tab==='reseller') {
+            AdminGuard::ensure(AdminGuard::allows('reseller',fn($p)=>\Admin::isPrivilege([$p])));
+            $reseller=new Reseller($this->api,$this->store);
+            if ($action==='reseller-refresh') {
+                $reseller->invalidate();
+                return ['summary'=>$reseller->summary(true)];
+            }
+            return ['summary'=>$reseller->apply($in)];
+        }
         if (str_starts_with($action,'fleet-')) return (new Fleet($this->api,$this->store))->run($action,$in);
         if ($action==='change-check') return (new AdminChanges($this->api,$this->store))->check($in);
         if ($tab==='updates') {

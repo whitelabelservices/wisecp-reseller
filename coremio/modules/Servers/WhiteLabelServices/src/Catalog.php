@@ -13,8 +13,27 @@ require_once __DIR__.'/CatalogNative.php';
 
 final class Catalog
 {
+    public const RESELLER_CATEGORY_ID = 77;
     public const TERMS = ['m'=>[1,'month'],'q'=>[3,'month'],'s'=>[6,'month'],
         'a'=>[1,'year'],'b'=>[2,'year'],'t'=>[3,'year']];
+
+    public static function isResellerExclusive(?int $categoryId): bool
+    {
+        return $categoryId === self::RESELLER_CATEGORY_ID;
+    }
+
+    /** @return array{standard:list<array>,reseller:list<array>} */
+    public static function splitCategories(array $categories): array
+    {
+        $standard=[];
+        $reseller=[];
+        foreach ($categories as $cat) {
+            if (!is_array($cat)) continue;
+            if (self::isResellerExclusive(isset($cat['id']) ? (int)$cat['id'] : null)) $reseller[]=$cat;
+            else $standard[]=$cat;
+        }
+        return ['standard'=>$standard,'reseller'=>$reseller];
+    }
 
     public function __construct(private ApiClient $api) {}
 
@@ -201,7 +220,7 @@ final class Catalog
             $rawSetup = CatalogPricing::decimal($row['setup'] ?? 0);
             $scaledPrice = $converted ? bcmul($rawPrice,$portalRate,8) : $rawPrice;
             $scaledSetup = $converted ? bcmul($rawSetup,$portalRate,8) : $rawSetup;
-            $costs[$key] = $converted ? bcadd($scaledPrice,'0.005',2) : $row['price'];
+            $costs[$key] = $converted ? bcadd($scaledPrice,'0',8) : $row['price'];
             $base[$key]=[bcadd($rawPrice,'0',8),bcadd($rawSetup,'0',8)];
             $prices[$key] = $pricing->sale($scaledPrice,true);
             $setup[$key] = $pricing->sale($scaledSetup);
@@ -209,9 +228,11 @@ final class Catalog
         ksort($base);
         $options = CatalogForms::parse($p,$optionPricing ?? $pricing,$warnings,$flex,false,$portalRate);
         $hostnameRequired = in_array('domain',array_column($p['config']['product'] ?? [],'id'),true);
+        $exclusive = self::isResellerExclusive($category);
         return compact('id','name','costs','prices','setup','options','warnings','hostnameRequired') + [
             'base_digest'=>hash('sha256',serialize($base)),'status'=>'preview','local_id'=>null,'location_id'=>$p['location_id'] ?? null,
             'series_id'=>$p['series_id'] ?? null,'upgrade_ids'=>$p['upgrade_ids'] ?? [],
+            'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive,
         ];
     }
 
@@ -279,16 +300,24 @@ final class Catalog
         $flex = [];
         $periods = self::periods($p,$flex);
         if (!$cycle || !isset($periods[$cycle])) throw new DomainException('Unsupported billing period.');
-        $rows = [['currency_code'=>$product['module_data']['wls_source_currency'] ?? null],$plan,$p,$periods[$cycle]];
+        $orderRows = [$plan,$p,$periods[$cycle]];
         foreach ($p['config']['product'] ?? [] as $field) {
-            if (($field['id'] ?? '') === 'cycle') $rows[] = $field;
+            if (($field['id'] ?? '') === 'cycle') $orderRows[] = $field;
         }
         foreach ($p['config']['forms'] ?? [] as $field) {
-            $rows[] = $field;
-            foreach ($field['items'] ?? [] as $item) $rows[] = $item;
+            $orderRows[] = $field;
+            foreach ($field['items'] ?? [] as $item) $orderRows[] = $item;
         }
-        // ISO XXX denotes no currency. Legacy unlabeled orders only compare raw values at par.
-        $currency = CatalogPricing::resolve($info['wls_source_currency'] ?? null,...$rows) ?? 'XXX';
+        $expectedSource = CatalogPricing::code(['currency_code'=>$info['wls_source_currency'] ?? $product['module_data']['wls_source_currency'] ?? null]);
+        // Non-USD reseller accounts may receive explicitly USD-labeled /order/{id} payloads (consistent with Catalog::offer/portalRate).
+        // Verify all /order rows agree on one currency before accepting USD as the order form currency.
+        $orderCurrency = CatalogPricing::resolve(null,...$orderRows);
+        if ($orderCurrency === 'USD' && $expectedSource !== null && $expectedSource !== 'USD') {
+            $currency = 'USD';
+        } else {
+            // ISO XXX denotes no currency. Legacy unlabeled orders only compare raw values at par.
+            $currency = CatalogPricing::resolve($expectedSource,...$orderRows) ?? 'XXX';
+        }
         $pricing = new CatalogPricing(['currency'=>$currency,'source_currency'=>$currency,'rate'=>1]);
         $warnings = [];
         $live = CatalogForms::parse($p,$pricing,$warnings,$flex,true);

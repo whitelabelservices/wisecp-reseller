@@ -83,14 +83,48 @@ class ApiClient
         return [$status,$out];
     }
 
+    public const RESELLER_ERRORS = [
+        'unauthorized','invalid_token','wronglogin','owner_only','invalid_brand_host',
+        'program_not_available','already_reseller','already_applied','wait_before_applying_again',
+        'on_hold','invalid_form','about_too_short','text_too_long','busy','internal_error',
+    ];
+
+    private static function errorCodes(mixed $response): array
+    {
+        if (!is_array($response)) return [];
+        $codes=[];
+        foreach (['error','errors'] as $key) {
+            $raw=$response[$key] ?? null;
+            if ($raw===null || $raw==='' || $raw===[]) continue;
+            $items=is_string($raw) ? [$raw] : (is_array($raw) ? $raw : []);
+            foreach ($items as $error) {
+                if (is_string($error) && trim($error)!=='') $codes[]=strtolower(trim($error));
+            }
+        }
+        return array_values(array_unique($codes));
+    }
+
+    private static function hasAuthError(mixed $response): bool
+    {
+        return self::hasErrorCode($response,'unauthorized') || self::hasErrorCode($response,'invalid_token');
+    }
+
+    private static function hasErrorCode(mixed $response,string $code): bool
+    {
+        return in_array(strtolower($code),self::errorCodes($response),true);
+    }
+
+    public static function resellerErrorCode(mixed $response): string
+    {
+        foreach (self::errorCodes($response) as $code) {
+            if (in_array($code,self::RESELLER_ERRORS,true)) return $code;
+        }
+        return 'reseller_error';
+    }
+
     private static function isWrongLogin(mixed $response): bool
     {
-        if (!is_array($response) || !array_key_exists('error',$response)) return false;
-        $errors=is_array($response['error'])?$response['error']:[$response['error']];
-        foreach ($errors as $error) {
-            if (is_string($error) && strtolower(trim($error))==='wronglogin') return true;
-        }
-        return false;
+        return self::hasErrorCode($response,'wronglogin');
     }
 
     private function authenticate(bool $force=false): string
@@ -132,9 +166,39 @@ class ApiClient
             preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\\\\\x00-\x1f]~',rawurldecode($path))) throw new RuntimeException('Invalid WLS route.');
         for ($i=0;$i<2;$i++) {
             [$code,$result]=$this->exchange($method,$path,$data,$this->authenticate($i===1),$pdf);
-            if ($code!==401) break;
+            // Never replay non-idempotent POST/PUT/DELETE requests on body-level auth errors.
+            $authRetry=$code===401 || ($method==='GET' && !$pdf && $code===200 && self::hasAuthError($result));
+            if (!$authRetry) break;
         }
         return self::checkedReply($method,$path,$code,$result,$pdf);
+    }
+
+    /**
+     * Call allowlisted /reseller endpoints. Refreshes the token once on HTTP 401, GET HTTP 200
+     * auth errors, or a pure POST auth rejection without side-effect fields; checks success===true.
+     */
+    public function callReseller(string $method,string $path,array $data=[]): array
+    {
+        $valid=($method==='GET' && in_array($path,['/reseller','/reseller/plans','/reseller/services','/reseller/history','/reseller/packages'],true))
+            || ($method==='POST' && $path==='/reseller/apply');
+        if (!$valid) throw new \DomainException('reseller_error');
+        if ($method!=='GET') $this->pendingReads=[];
+        for ($i=0;$i<2;$i++) {
+            [$code,$result]=$this->exchange($method,$path,$data,$this->authenticate($i===1),false);
+            $purePostAuth=$method==='POST' && $code===200 && is_array($result)
+                && array_diff(array_keys($result),['success','status','error','errors'])===[]
+                && ($result['success']??false)===false && self::hasAuthError($result);
+            $authRetry=$code===401 || ($method==='GET' && $code===200 && self::hasAuthError($result)) || $purePostAuth;
+            if (!$authRetry) break;
+        }
+        if ($code===204 || !is_array($result)) throw new RuntimeException("WLS reseller request rejected (HTTP $code).",$code);
+        if (!empty($result['error']) || !empty($result['errors']) || ($result['success']??false)!==true) {
+            $error=self::resellerErrorCode($result);
+            if ($error!=='reseller_error') throw new \DomainException($error,$code);
+            throw new RuntimeException("WLS reseller request rejected (HTTP $code).",$code);
+        }
+        if ($code<200 || $code>=300) throw new RuntimeException("WLS reseller request rejected (HTTP $code).",$code);
+        return $result;
     }
 
     private static function checkedReply(string $method,string $path,int $code,mixed $result,bool $pdf=false): mixed
@@ -189,7 +253,7 @@ class ApiClient
                     if ($reply instanceof \Throwable) throw $reply;
                     if (!is_array($reply) || count($reply)!==2) throw new RuntimeException('Missing admin response.');
                     [$code,$result]=$reply;
-                    if ($code===401 && !$attempt) {
+                    if (($code===401 || ($code===200 && self::hasAuthError($result))) && !$attempt) {
                         $retry[$key]=[$path,$data];
                         continue;
                     }

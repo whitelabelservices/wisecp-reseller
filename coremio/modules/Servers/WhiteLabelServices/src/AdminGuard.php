@@ -10,7 +10,7 @@ final class AdminGuard
         'finance'=>'INVOICES_OPERATION','firewall'=>'SERVICES_OPERATION',
         'support'=>'TICKETS_OPERATION','alerts'=>'MODULES_SERVERS_SETTINGS',
         'brand'=>'MODULES_SERVERS_SETTINGS','system'=>'MODULES_SERVERS_SETTINGS',
-        'updates'=>'MODULES_SERVERS_SETTINGS',
+        'reseller'=>'MODULES_SERVERS_SETTINGS','updates'=>'MODULES_SERVERS_SETTINGS',
     ];
 
     public static function allows(string $tab, callable $has): bool

@@ -82,7 +82,7 @@ $table=static function ($rows,$cols,$mark=false) use ($e,$t,$labels,$statusLabel
 };
 require __DIR__.'/icons.php';
 $sections=['nav_home'=>['overview','finance'],'nav_manage'=>['catalog','services','firewall'],
-    'nav_ops'=>['renewals','upgrades','support'],'nav_settings'=>['brand','alerts','system','updates']];
+    'nav_ops'=>['renewals','upgrades','support','reseller'],'nav_settings'=>['brand','alerts','system','updates']];
 $subpage=array_intersect_key($_GET,array_flip(['category','group','invoice','ticket_number','news_id','unread','renew_page','change_page','change_q','change_state']));
 $subpage=array_filter($subpage,'is_scalar');
 $ui=static fn(string $tr,string $en):string=>$e($language==='tr'?$tr:$en);
@@ -175,9 +175,24 @@ $sectionLabel=static fn(string $key):string=>$t($key==='catalog'?'catalog_short'
             <?php elseif ($tab==='catalog' && $data!==null): ?>
             <label class="wa-category"><?=$icon('folder')?><?=$t('category')?>
                 <select name="category" data-category>
-                    <?php foreach ($data['categories'] as $cat): ?>
+                    <?php
+                    $catGroups=$data['category_groups'] ?? Catalog::splitCategories($data['categories']);
+                    if (!empty($catGroups['reseller'])): ?>
+                        <?php if (!empty($catGroups['standard'])): ?>
+                        <optgroup label="<?=$t('catalog_group_standard')?>">
+                            <?php foreach ($catGroups['standard'] as $cat): ?>
+                            <option value="<?=(int)$cat['id']?>" data-href="<?=$href(['category'=>$cat['id']])?>" <?=$data['category']===(int)$cat['id']?'selected':''?>><?=$e($cat['name'])?></option>
+                            <?php endforeach ?>
+                        </optgroup>
+                        <?php endif ?>
+                        <optgroup label="<?=$t('catalog_group_reseller')?>">
+                            <?php foreach ($catGroups['reseller'] as $cat): ?>
+                            <option value="<?=(int)$cat['id']?>" data-href="<?=$href(['category'=>$cat['id']])?>" <?=$data['category']===(int)$cat['id']?'selected':''?>><?=$e($cat['name'])?></option>
+                            <?php endforeach ?>
+                        </optgroup>
+                    <?php else: foreach ($data['categories'] as $cat): ?>
                     <option value="<?=(int)$cat['id']?>" data-href="<?=$href(['category'=>$cat['id']])?>" <?=$data['category']===(int)$cat['id']?'selected':''?>><?=$e($cat['name'])?></option>
-                    <?php endforeach ?>
+                    <?php endforeach; endif ?>
                 </select>
             </label>
             <?php else: ?>

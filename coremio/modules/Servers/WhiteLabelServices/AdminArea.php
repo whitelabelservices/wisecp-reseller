@@ -67,6 +67,7 @@ final class AdminArea extends \ModuleAdminArea
             $api=ApiClient::fromId($server);
             $store=new Store($api->accountKey());
             $token=\Validation::get_csrf_token('wls.'.$server.'.'.$api->accountKey(),false);
+            if ($tab==='reseller' && session_status()===PHP_SESSION_ACTIVE) session_write_close();
             $data=(new AdminData($api,$store))->read($tab,$_GET);
             // Only staff with server settings rights may open an existing provider browser session.
             // Never include the API session, username or service identifiers in a URL.
@@ -138,24 +139,26 @@ final class AdminArea extends \ModuleAdminArea
             $valid=\Validation::verify_csrf_token($_POST['token'] ?? '','wls.'.$id.'.'.$scope);
             AdminGuard::context($_SERVER['REQUEST_METHOD'],$valid,$scope,$_POST["scope"] ?? "",$api->serverId(),$id);
             // Do not hold the WISECP session lock while a background view waits on supplier data.
-            if (in_array($action,['overview-activity','finance-forecast','service-identity','customer-lookup','import-match','release-check'],true)
+            if (in_array($action,['overview-activity','finance-forecast','service-identity','customer-lookup','import-match','release-check','reseller-refresh','reseller-apply'],true)
                 && session_status()===PHP_SESSION_ACTIVE) session_write_close();
             $store=new Store($scope);
             try {
                 $result=(new AdminActions($api,$store))->run($action,$_POST);
             } catch (\Throwable $error) {
-                $historyStatus=($error instanceof \DomainException) ? 'rejected' : 'unconfirmed';
-                AdminHistory::record($store,$action,$_POST,$historyStatus);
+                $transient=$error instanceof \DomainException && in_array($error->getMessage(),['busy','internal_error','unauthorized','invalid_token'],true);
+                $historyStatus=($error instanceof \DomainException && !$transient) ? 'rejected' : 'unconfirmed';
+                if ($action!=='reseller-refresh') AdminHistory::record($store,$action,$_POST,$historyStatus);
                 throw $error;
             }
             $failed=$action==='test' && in_array('failed',$result['deliveries'] ?? [],true);
-            AdminHistory::record($store,$action,$_POST,$failed?'unconfirmed':'success',$result);
+            if ($action!=='reseller-refresh') AdminHistory::record($store,$action,$_POST,$failed?'unconfirmed':'success',$result);
             $response=['status'=>'successful','result'=>$result];
         } catch (\Throwable $error) {
-            $code=($error instanceof \DomainException && in_array($error->getMessage(),['account_settings_stale','service_identity','service_busy','analytics_limit','release_invalid','release_unavailable','renew_changed','fleet_source','fleet_product_match','fleet_due','fleet_cycle','fleet_local','fleet_duplicate','fleet_changed','fleet_vm','fleet_price','fleet_catalog_missing',
-                'fleet_unbind_error','fleet_cancel_error','fleet_busy','fleet_disabled','fleet_unsafe','fleet_unconfirmed'],true))
+            $code=($error instanceof \DomainException && in_array($error->getMessage(),array_merge(['account_settings_stale','service_identity','service_busy','analytics_limit','release_invalid','release_unavailable','renew_changed','fleet_source','fleet_product_match','fleet_due','fleet_cycle','fleet_local','fleet_duplicate','fleet_changed','fleet_vm','fleet_price','fleet_catalog_missing',
+                'fleet_unbind_error','fleet_cancel_error','fleet_busy','fleet_disabled','fleet_unsafe','fleet_unconfirmed','reseller_error'],ApiClient::RESELLER_ERRORS),true))
                 ? $error->getMessage() : match (isset($store)?$action:'') {
                     'product-publish'=>'publish_error',
+                    'reseller-apply','reseller-refresh'=>'reseller_error',
                     'settings-helpdesk','settings-renewal','settings-billing'=>'account_settings_error',
                     'change-check'=>'change_error','quote'=>'quote_error',
                     'bind','bind-preview'=>'bind_error','brand'=>'brand_error','deposit','pay','renew'=>$error instanceof \DomainException ? 'finance_rejected' : 'receipt_pending',

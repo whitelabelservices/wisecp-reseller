@@ -1122,6 +1122,32 @@ body:has(> #wls-admin) {overflow:hidden}
 #wls-admin .wa-badge {display:inline-block; width:fit-content; padding:4px 8px; background:var(--wls-surface-3); color:var(--wls-text-secondary); border-radius:6px; font-size:12px; line-height:1.4; font-weight:600}
 #wls-admin .wa-badge[data-tone=good] {background:var(--wls-emerald-soft); color:var(--wls-emerald)}
 #wls-admin .wa-badge[data-tone=warn] {background:var(--wls-amber-soft); color:var(--wls-amber)}
+#wls-admin[data-wls-theme=pearl] .wa-badge[data-tone=warn] {color:#92400e}
+#wls-admin .wa-scope-bar {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; background:var(--wls-surface); border:1px solid var(--wls-border); border-radius:var(--wls-radius); padding:12px 14px; margin:0 0 16px}
+#wls-admin .wa-scope-tabs {display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+#wls-admin .wa-scope-tab {display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border-radius:9px; border:1px solid var(--wls-border); background:var(--wls-surface-2); color:var(--wls-text-secondary); font-size:13px; font-weight:580; line-height:1.35}
+#wls-admin .wa-scope-tab:hover {color:var(--wls-text); border-color:var(--wls-border-strong)}
+#wls-admin .wa-scope-tab[aria-current=page] {background:var(--wls-accent-soft); border-color:var(--wls-accent-border); color:var(--wls-accent-text); font-weight:640}
+#wls-admin .wa-scope-tag {font-size:11px; font-weight:700; padding:2px 6px; border-radius:5px; background:var(--wls-amber-soft); color:var(--wls-amber)}
+#wls-admin[data-wls-theme=pearl] .wa-scope-tag {color:#92400e}
+#wls-admin .wa-reseller {display:grid; gap:18px}
+#wls-admin .wa-reseller .wa-card {margin:0}
+#wls-admin .wa-reseller .wa-heading h3 {display:inline-flex; align-items:center; gap:8px}
+#wls-admin .wa-reseller-meta {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+#wls-admin .wa-reseller .wa-form-inline {margin:0; padding:0; border:0; background:none; gap:8px; align-items:center}
+#wls-admin .wa-reseller .wa-form-inline output {width:auto}
+#wls-admin .wa-reseller-status {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0 12px}
+#wls-admin .wa-reseller-cards {margin-top:14px}
+#wls-admin .wa-reseller-progress {margin-top:16px}
+#wls-admin .wa-reseller-progress-head {display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px}
+#wls-admin .wa-reseller-divider {border:0; border-top:1px solid var(--wls-border); margin:20px 0 16px}
+#wls-admin .wa-reseller-form {display:grid; gap:14px; max-width:720px}
+#wls-admin .wa-reseller-form-row {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end}
+#wls-admin .wa-reseller-form-foot {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px}
+#wls-admin .wa-reseller-about-foot {display:flex; justify-content:space-between; gap:10px; font-size:12px}
+@media(max-width:680px) {
+    #wls-admin .wa-reseller-form-row {grid-template-columns:1fr}
+}
 #wls-admin .wa-group[aria-current=page] {outline:1px solid var(--wls-accent-text)}
 #wls-admin .wa-reviews article {display:flex; align-items:center; flex-wrap:wrap; gap:12px 22px; border-top:1px solid var(--wls-border); padding:14px 0}
 #wls-admin .wa-reviews article>div {flex:1 1 320px}

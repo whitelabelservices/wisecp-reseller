@@ -60,7 +60,9 @@
         'release-rollback': pair('Yedek geri yüklendi','Kurulu sürümü ve otomatik güncelleme tercihini kontrol edin.','Backup restored','Check the installed version and automatic update setting.'),
         'release-backup': pair('Yedek oluşturuldu','Yeni kayıt yedek listesine eklendi.','Backup created','A new entry was added to the backup list.'),
         'release-delete': pair('Yedek silindi','Seçilen geri yükleme noktası kaldırıldı.','Backup deleted','The selected restore point was removed.'),
-        'release-policy': pair('Güncelleme tercihi kaydedildi','Yeni tercih sonraki sürüm kontrollerinde kullanılacak.','Update preference saved','Future version checks will use this setting.')
+        'release-policy': pair('Güncelleme tercihi kaydedildi','Yeni tercih sonraki sürüm kontrollerinde kullanılacak.','Update preference saved','Future version checks will use this setting.'),
+        'reseller-apply': pair('Bayilik başvurusu gönderildi','Başvuru sonucunu Bayilik Programı ekranından takip edebilirsiniz.','Reseller application submitted','Track review status under Reseller Program.'),
+        'reseller-refresh': pair('Bayilik bilgileri yenilendi','Güncel durum, plan ve paket listesi yüklendi.','Reseller data refreshed','Latest status, plans and packages were loaded.')
     };
     const warnings = {
         test: pair('Kanal sonuçlarını kontrol edin','Doğrulanamayan kanalları test alanında görebilirsiniz.','Check the channel results','See the test area for unconfirmed destinations.'),

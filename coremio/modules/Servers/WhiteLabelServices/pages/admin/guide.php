@@ -75,6 +75,16 @@ $guide=match ($tab) {
         $ui('GitHub veya yerel paketi seçin. Güncellemeleri denetleyip yeni sürümün imzasını kontrol edin.', 'Select GitHub or a local package. Check for updates and review the signature status.'),
         $ui('Yedeğinizi doğruladıktan sonra yetkili hesapla güncellemeyi onaylayın.', 'Verify your backup before approving the update with an authorized account.'),
         $ui('İşlemden sonra Sistem bölümünden bağlantıyı kontrol edin. Gerekirse doğrulanmış yedeğe dönün.', 'Check the connection under System after installation. Restore a verified backup if necessary.')],
+    'reseller'=>[
+        $ui('Bayilik programı nasıl çalışır?', 'How does the reseller program work?'),
+        $ui('Planınızı, tasarrufunuzu, bayilere özel paketleri ve başvurunuzu buradan yönetin.', 'Track your tier, savings, reseller-exclusive packages and application here.'),
+        $ui('Özet bilgiler 10 dakika önbellekte tutulur. Güncel veriyi görmek için Verileri yenile düğmesini kullanın.', 'Summary data is cached for 10 minutes. Use Refresh data to fetch the latest status.'),
+        $ui('Kategori #77 altındaki bayilere özel ürünler zaten temel fiyata sahiptir ve plan indirimi (Silver/Gold) ayrıca uygulanmaz.', 'Reseller-exclusive products under category #77 already carry base pricing and do not receive plan discounts (Silver/Gold).'),
+        $ui('Uygunsanız başvuru formunu en az 10 karakterlik açıklamayla gönderin. Başvuru sonucu bu ekrandan izlenir.', 'If eligible, submit the application form with at least 10 characters describing what you sell. Track its status here.')],
+    default=>[
+        $ui('Bu ekran nasıl kullanılır?', 'How do I use this screen?'),
+        $ui('İşlem yapmadan önce seçili bayi hesabını ve uyarıları kontrol edin.', 'Check the selected reseller account and notices before making changes.'),
+        $ui('Sağ üstteki hesap numarası aktif bayi hesabını gösterir.', 'The account indicator at the top right shows the active reseller account.')],
 };
 ?>
 <details class="wc-guide" data-page-guide>

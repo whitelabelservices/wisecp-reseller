@@ -124,6 +124,7 @@ final class CatalogNative
                 $this->claim($id,$item['local_id']);
                 $actual=$this->row($item['local_id']);
                 $specs=$item['specs'] ?? ($previous['specs'] ?? []);
+                $exclusive=Catalog::isResellerExclusive((int)$input['category_id']);
                 $this->store->put("catalog.product.$id",[
                     'category_id'=>(int)$input['category_id'],'base_digest'=>$item['base_digest'],
                     'review'=>!empty($actual['module_data']['wls_review']),'resume_auto'=>$previous['resume_auto'] ?? 1,
@@ -132,6 +133,7 @@ final class CatalogNative
                     'option_pricing'=>$previous['option_pricing'] ?? $previous['pricing'] ?? $pricing,
                     'pricing'=>$pricing,'location_id'=>$item['location_id'],'series_id'=>$item['series_id'],
                     'specs'=>$specs,'specs_digest'=>CatalogPortal::specsDigest($specs),
+                    'reseller_exclusive'=>$exclusive,'discount_eligible'=>!$exclusive,
                 ]);
             }
             unset($item);
@@ -297,8 +299,11 @@ final class CatalogNative
             'auto_install'=>$item['warnings'] ? 0 : 1];
         $row = $this->row($id);
 
+        $catId = (int)($input['category_id'] ?? 0);
         $module = [
             'wls_product_id'=>$item['id'],
+            'wls_category_id'=>$catId,
+            'wls_reseller_exclusive'=>Catalog::isResellerExclusive($catId),
             'wls_promo_code'=>trim((string)($input['promo_code'] ?? '')),'wls_forms'=>$mapping,
             'wls_source_currency'=>$pricing['source_currency'],'wls_review'=>(bool)$item['warnings'],
         ] + $limits + $row['module_data'];
@@ -479,6 +484,8 @@ final class CatalogNative
                     }
                 }
                 $saved['category_id']=$offer['category_id'];
+                $saved['reseller_exclusive']=Catalog::isResellerExclusive((int)$offer['category_id']);
+                $saved['discount_eligible']=!$saved['reseller_exclusive'];
                 $saved['base_digest']=$offer['base_digest'];
             }
             if (!in_array($mode,['reprice','identify'],true)) {

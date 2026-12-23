@@ -727,8 +727,19 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }
 
+    const aboutInput = find('[data-reseller-about]');
+    const aboutCount = find('[data-char-count]');
+    if (aboutInput && aboutCount) {
+        const updateCount = () => { aboutCount.textContent = [...aboutInput.value].length + ' / 1000'; };
+        aboutInput.addEventListener('input', updateCount);
+        updateCount();
+    }
+
     const errors = new Set(['release_invalid','release_unavailable','quote_error','bind_error','brand_error','receipt_pending','finance_rejected','firewall_error','renew_changed','change_error',
-        'publish_error','account_settings_error','account_settings_stale']);
+        'publish_error','account_settings_error','account_settings_stale','reseller_error',
+        'unauthorized','invalid_token','wronglogin','owner_only','invalid_brand_host','program_not_available',
+        'already_reseller','already_applied','wait_before_applying_again','on_hold','invalid_form',
+        'about_too_short','text_too_long','busy','internal_error']);
     // Only actions with material consequences ask again. Keep reads, ordinary edits and replies uninterrupted.
     function confirmationFor(action, form, body) {
         const ui=(tr,en)=>root.lang==='tr'?tr:en;
@@ -776,6 +787,9 @@
                 return ui('Seçili modül yedeği kalıcı olarak silinsin mi?', 'Permanently delete this module backup?');
             case 'release-policy':
                 if (body.get('policy')!=='notify') return ui('Uygun sürümler otomatik yüklensin mi?', 'Automatically install eligible releases?');
+                break;
+            case 'reseller-apply':
+                return ui('Bayilik başvurusu bu hesap adına sağlayıcıya gönderilsin mi?', 'Submit a reseller application to the provider for this account?');
         }
         return '';
     }
@@ -875,7 +889,7 @@
                 if (['approve','renew','forward','pay','bind','review-power','review-task','review-pool','create','rename','delete','addrule','delrule','attach','detach','reapply','protect',
                     'review-ack','ticket-create','ticket-open','ticket-close','ticket-reply','ticket-sync','notification-ack','notification-ack-all',
                     'pricing-save','product-revalidate','product-resync','product-lock','product-publish',
-                    'settings-helpdesk','settings-renewal','settings-billing',
+                    'settings-helpdesk','settings-renewal','settings-billing','reseller-apply','reseller-refresh',
                     'release-check','release-apply','release-rollback','release-backup','release-delete','release-policy'].includes(action)) {
                     feedback?.defer(action);
                     const target = new URL(location.href);
