@@ -14,6 +14,7 @@ require_once __DIR__.'/CatalogNative.php';
 final class Catalog
 {
     public const RESELLER_CATEGORY_ID = 77;
+    public const EXCLUDED_CATEGORY_SLUGS = ['domains','hosting','email','dns','dedicated-servers'];
     public const TERMS = ['m'=>[1,'month'],'q'=>[3,'month'],'s'=>[6,'month'],
         'a'=>[1,'year'],'b'=>[2,'year'],'t'=>[3,'year']];
 
@@ -63,11 +64,51 @@ final class Catalog
         return array_values($rows);
     }
 
+    /**
+     * Flatten nested category trees returned by GET /category (e.g. VPS.TC parent "sunucu-hizmetleri"
+     * containing "vps" and "cloud" subcategories). Applies the excluded-slug filter to each node while
+     * still traversing its subcategories, and guards against duplicate IDs or excessive nesting.
+     * @return list<array>
+     */
+    public static function flattenCategories(array $rows, bool $filterExcluded = true, int $maxDepth = 5): array
+    {
+        $out = [];
+        $seen = [];
+        $walk = static function (array $items, string $prefix, ?int $parentId, int $depth) use (&$walk, &$out, &$seen, $filterExcluded, $maxDepth): void {
+            if ($depth > $maxDepth) return;
+            foreach ($items as $row) {
+                if (!is_array($row)) continue;
+                try {
+                    $id = self::id($row['id'] ?? null);
+                } catch (DomainException) {
+                    continue;
+                }
+                $rawName = trim((string)($row['name'] ?? ''));
+                $displayName = ($prefix !== '' && $rawName !== '') ? $prefix.' › '.$rawName : $rawName;
+                $slug = strtolower(trim((string)($row['slug'] ?? '')));
+                $excluded = $filterExcluded && in_array($slug, self::EXCLUDED_CATEGORY_SLUGS, true);
+                if (!$excluded && !isset($seen[$id])) {
+                    $seen[$id] = true;
+                    $entry = $row;
+                    unset($entry['subcategories']);
+                    $entry['id'] = $id;
+                    if ($displayName !== '') $entry['name'] = $displayName;
+                    if ($parentId !== null) $entry['parent_id'] = $parentId;
+                    $out[] = $entry;
+                }
+                if (!empty($row['subcategories']) && is_array($row['subcategories'])) {
+                    $walk($row['subcategories'], $displayName !== '' ? $displayName : $prefix, $id, $depth + 1);
+                }
+            }
+        };
+        $walk($rows, '', null, 0);
+        return $out;
+    }
+
     public function categories(): array
     {
         // The public catalog also sells domains, mail, hosting and dedicated servers.
-        return array_values(array_filter($this->listing('/category','categories'),static fn($row)=>
-            !in_array(strtolower((string)($row['slug'] ?? '')),['domains','hosting','email','dns','dedicated-servers'],true)));
+        return self::flattenCategories($this->listing('/category','categories'), true);
     }
     public function products(string $category): array
     {

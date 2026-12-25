@@ -100,9 +100,10 @@ final class FleetRemote
         Fleet::require(is_string($name) && trim($name)!=='' && ($service['name'] ?? '')===$name
             && is_string($slug) && trim($slug)!=='' && ($service['category_url'] ?? $slug)===$slug,'source');
         $all=AdminReport::pages(fn($page)=>$this->api->request('GET','/category',['page'=>$page]),'categories');
-        $matches=array_filter($all,static fn($r)=>($r['slug'] ?? '')===$slug);
+        $flat=Catalog::flattenCategories(array_values($all),false);
+        $matches=array_filter($flat,static fn($r)=>($r['slug'] ?? '')===$slug);
         Fleet::require(count($matches)===1,'product_match');
-        $category=AdminGuard::id(array_key_first($matches));
+        $category=AdminGuard::id(reset($matches)['id'] ?? null);
         $all=AdminReport::pages(fn($page)=>$this->api->request('GET',"/category/$category/product",['page'=>$page]),'products');
         $matches=array_filter($all,static fn($r)=>($r['name'] ?? '')===$name);
         Fleet::require(count($matches)===1,'product_match');
