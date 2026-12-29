@@ -15,9 +15,9 @@ final class Proxmox
     // Pinned to the published WLS registry. A new destination requires review.
     private const CLUSTERS = [
         'tr-ist-1'=>['console.whitelabelservices.us',443],
-        'de-fra-1'=>['de1.whitelabelservices.us',8006],
-        'us-nyc-1'=>['nyc1.whitelabelservices.us',8006],
-        'us-nyc-2'=>['nyc2.whitelabelservices.us',8006],
+        'de-fra-1'=>['console-de.whitelabelservices.us',443],
+        'us-nyc-1'=>['console-nyc.whitelabelservices.us',443],
+        'us-nyc-2'=>['console-nyc.whitelabelservices.us',443],
     ];
     private string $cluster, $node, $type, $base, $guest, $ticket, $csrf;
     private ?array $rights = null;
